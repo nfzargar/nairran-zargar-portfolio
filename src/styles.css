@@ -1,15 +1,15 @@
 :root {
-  /* TODO(nairran): final gradient colors. Default: muted warm paper to dusty sage, sits well with the green mat. */
-  --bg-top: #e4ddd0;
-  --bg-bottom: #a7ae9f;
+  /* Cutting mat (blueprint blue) and its darker side edge. Hex only (read into WebGL). */
+  --mat-blue: #2b5290;
+  --mat-edge: #1d3a68;
+  /* Desk: warm paper, fading toward the horizon into dusty sage (fog + background). */
+  --desk: #d8d4c4;
+  --desk-far: #b9bfae;
 
-  --mat-green: #2f6b4f;
-  --mat-line: rgba(255, 255, 255, 0.28);
-  --mat-line-strong: rgba(255, 255, 255, 0.5);
-
-  --led-housing: #121110;
-  --led-on: #ffb000;
-  --led-off: #2a2118;
+  /* LED colours: change the sign colour here. Hex only (read into the WebGL shader). */
+  --led-on: #ff2a1a;
+  --led-off: #240a08;
+  --led-bg: #0a0606;
 
   --paper: #f6f2ea;
   --ink: #1c1b19;
@@ -18,7 +18,8 @@
   --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Mobile breakpoint: 640px (CSS custom properties can't be used in media queries; keep in sync). */
+  /* Mobile breakpoint: 640px (CSS custom properties can't be used in media queries; keep in sync
+     with NARROW in src/scene/index.js). */
   --bp-mobile: 640px;
 }
 
@@ -37,16 +38,25 @@ body {
 body {
   font-family: var(--font-sans);
   color: var(--ink);
-  background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+  background: var(--desk-far);
   overflow: hidden;
 }
 
 #app {
+  position: relative;
   width: 100vw;
   height: 100vh;
   height: 100dvh;
 }
 
+.stage {
+  position: absolute;
+  inset: 0;
+}
+
+.stage canvas {
+  display: block;
+}
 
 .visually-hidden {
   position: absolute !important;
@@ -60,85 +70,38 @@ body {
   border: 0;
 }
 
-/* ---------- desk + mat ---------- */
-
-.desk {
-  display: grid;
-  place-items: center;
-}
-
-.scene {
-  width: 80vw;
-  height: 80vh;
-  height: 80dvh;
-}
-
-.mat {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 14px;
-  overflow: hidden;
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.25) inset,
-    0 0 0 1px rgba(0, 0, 0, 0.18),
-    0 18px 40px -18px rgba(20, 30, 20, 0.55),
-    0 4px 10px -4px rgba(20, 30, 20, 0.35);
-}
-
-.mat__surface {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* ---------- LED signs ---------- */
-
-.signs {
+/* Hidden until focused with the keyboard. */
+.skip-link {
   position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(14px, 3vh, 32px);
-  padding-bottom: 6%;
+  z-index: 10;
+  top: 12px;
+  left: 12px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus-visible {
+  transform: none;
+  outline: 2px solid var(--led-on);
+  outline-offset: 2px;
 }
 
-.led-housing {
-  --pad: clamp(6px, 1.1vw, 14px);
-  padding: var(--pad);
-  border-radius: 8px;
-  background: linear-gradient(180deg, #2a2724 0%, var(--led-housing) 40%, #070606 100%);
-  box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.12) inset,
-    0 -1px 0 rgba(0, 0, 0, 0.6) inset,
-    0 0 0 1px #000,
-    0 14px 22px -10px rgba(0, 0, 0, 0.6),
-    0 3px 6px rgba(0, 0, 0, 0.35);
-  line-height: 0;
+/* Without WebGL, show the hidden text plainly. */
+.no-webgl #name-text,
+.no-webgl #line-text {
+  position: static !important;
+  width: auto;
+  height: auto;
+  margin: 0;
+  clip: auto;
+  white-space: normal;
+  padding: 0 24px;
+  color: var(--paper);
 }
-
-.led-housing canvas {
-  display: block;
-  border-radius: 3px;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
-}
-
-.led-housing--small {
-  --pad: clamp(5px, 0.8vw, 10px);
-  border-radius: 6px;
-}
-
-/* ---------- mobile ---------- */
-
-@media (max-width: 640px) {
-  .scene {
-    width: 90vw;
-    height: 86vh;
-    height: 86dvh;
-  }
-  .mat {
-    border-radius: 10px;
-  }
+.no-webgl #name-text {
+  padding-top: 30vh;
 }

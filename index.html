@@ -6,22 +6,12 @@
     <title>Nairran Zargar</title>
   </head>
   <body>
-    <main id="app" class="desk">
-      <div class="scene">
-        <div class="mat">
-          <canvas class="mat__surface" aria-hidden="true"></canvas>
-          <div class="signs">
-            <h1 class="visually-hidden" id="name-text">Nairran Zargar</h1>
-            <p class="visually-hidden" id="line-text"></p>
-            <div class="led-housing led-housing--big">
-              <canvas id="led-name" aria-hidden="true"></canvas>
-            </div>
-            <div class="led-housing led-housing--small">
-              <canvas id="led-line" aria-hidden="true"></canvas>
-            </div>
-          </div>
-        </div>
-      </div>
+    <a class="skip-link" href="#top-view">Skip the intro</a>
+    <main id="app">
+      <h1 class="visually-hidden" id="name-text">Nairran Zargar</h1>
+      <p class="visually-hidden" id="line-text"></p>
+      <!-- Three.js scene renders here -->
+      <div id="stage" class="stage"></div>
     </main>
     <script type="module" src="/src/main.js"></script>
   </body>
