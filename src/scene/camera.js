@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 // Camera above the target, looking down. Steep enough that the desk fills most of
 // the frame and little empty space shows above the signs.
-const FRONT_ELEVATION = THREE.MathUtils.degToRad(28); // camera tilt (lower = flatter)
+const FRONT_ELEVATION = THREE.MathUtils.degToRad(25); // camera tilt (lower = flatter)
 // Framing reference: the signs sit on screen where they would with a 38° camera
 // aimed at TARGET_HEIGHT, whatever FRONT_ELEVATION is.
 const FRAMING_ELEVATION = THREE.MathUtils.degToRad(38);
