@@ -25,6 +25,7 @@ const NARROW = 640; // px, keep in sync with styles.css
 // The mouse acts as the sun for the chrome glare.
 const POINTER_EASE = 8; // per second; how quickly the sun follows the mouse
 const SUN_FADE = 3; // per second; the sun fades in after the first pointer move
+const SUN_STRENGTH = 0.6; // brightness of the mouse glare (1 = original)
 // Empty desk left and right of the mat, as a fraction of the view width at the signs.
 const MAT_MARGIN = 0.03;
 // Gap between the name sign's bottom edge and the mat's far edge, in screen units (NDC, 2 = full height).
@@ -288,7 +289,7 @@ export function createScene(container, { name, oneLiner }) {
   const pointerTarget = pointer.clone();
   let sunTarget = 0; // no glint until the visitor moves the pointer
   const onPointer = (e) => {
-    sunTarget = 1;
+    sunTarget = SUN_STRENGTH;
     pointerTarget.set((e.clientX / window.innerWidth) * 2 - 1, (e.clientY / window.innerHeight) * 2 - 1);
   };
   window.addEventListener('pointermove', onPointer, { passive: true });
@@ -299,7 +300,7 @@ export function createScene(container, { name, oneLiner }) {
       const [x, y] = q.split(',').map(Number);
       pointer.set(x, y);
       pointerTarget.set(x, y);
-      sunTarget = glare.intensity.value = 1;
+      sunTarget = glare.intensity.value = SUN_STRENGTH;
     }
   }
 
