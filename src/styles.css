@@ -1,0 +1,52 @@
+:root {
+  /* TODO(nairran): final gradient colors. Default: muted pair that sits well with the green mat. */
+  --bg-top: #d9d2c5;
+  --bg-bottom: #9fa89a;
+
+  --mat-green: #2f6b4f;
+  --mat-line: rgba(255, 255, 255, 0.28);
+  --mat-line-strong: rgba(255, 255, 255, 0.5);
+
+  --led-housing: #121110;
+  --led-on: #ffb000;
+  --led-off: #2a2118;
+
+  --paper: #f6f2ea;
+  --ink: #1c1b19;
+  --tape: #efe6c8;
+
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Mobile breakpoint: 640px (CSS custom properties can't be used in media queries; keep in sync). */
+  --bp-mobile: 640px;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--ink);
+  background: linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+  overflow: hidden;
+}
+
+#app {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+
+@media (max-width: 640px) {
+  /* mobile overrides go here */
+}
