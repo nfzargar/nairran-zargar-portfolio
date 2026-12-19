@@ -1,7 +1,7 @@
 :root {
-  /* TODO(nairran): final gradient colors. Default: muted pair that sits well with the green mat. */
-  --bg-top: #d9d2c5;
-  --bg-bottom: #9fa89a;
+  /* TODO(nairran): final gradient colors. Default: muted warm paper to dusty sage, sits well with the green mat. */
+  --bg-top: #e4ddd0;
+  --bg-bottom: #a7ae9f;
 
   --mat-green: #2f6b4f;
   --mat-line: rgba(255, 255, 255, 0.28);
@@ -47,6 +47,98 @@ body {
   height: 100dvh;
 }
 
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- desk + mat ---------- */
+
+.desk {
+  display: grid;
+  place-items: center;
+}
+
+.scene {
+  width: 80vw;
+  height: 80vh;
+  height: 80dvh;
+}
+
+.mat {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 0 0 1px rgba(0, 0, 0, 0.18),
+    0 18px 40px -18px rgba(20, 30, 20, 0.55),
+    0 4px 10px -4px rgba(20, 30, 20, 0.35);
+}
+
+.mat__surface {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* ---------- LED signs ---------- */
+
+.signs {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3vh, 32px);
+  padding-bottom: 6%;
+}
+
+.led-housing {
+  --pad: clamp(6px, 1.1vw, 14px);
+  padding: var(--pad);
+  border-radius: 8px;
+  background: linear-gradient(180deg, #2a2724 0%, var(--led-housing) 40%, #070606 100%);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.12) inset,
+    0 -1px 0 rgba(0, 0, 0, 0.6) inset,
+    0 0 0 1px #000,
+    0 14px 22px -10px rgba(0, 0, 0, 0.6),
+    0 3px 6px rgba(0, 0, 0, 0.35);
+  line-height: 0;
+}
+
+.led-housing canvas {
+  display: block;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+}
+
+.led-housing--small {
+  --pad: clamp(5px, 0.8vw, 10px);
+  border-radius: 6px;
+}
+
+/* ---------- mobile ---------- */
+
 @media (max-width: 640px) {
-  /* mobile overrides go here */
+  .scene {
+    width: 90vw;
+    height: 86vh;
+    height: 86dvh;
+  }
+  .mat {
+    border-radius: 10px;
+  }
 }
