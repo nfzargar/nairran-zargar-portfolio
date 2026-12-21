@@ -57,3 +57,15 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Skip link:** it now goes through the same state change, instantly. "click me" is peeled, the signs are hidden and "back" is shown, so the scene is never in a half state.
 - **Hit areas:** they use the die-cut's bounding box, not the texture's padded quad, so the focus ring hugs the sticker.
 - **Timing:** all tweens run on wall-clock time, like the camera, so slow frames can't put the sign fade out of step with the camera.
+
+## Stage 5: test stickers
+
+**Done.**
+
+- **"projects":** lime, left of the mat centre.
+- **"about":** pink, right of the mat centre.
+  - Decision: pink, not orange, because orange is already "creative technologist" just below.
+- **Placement:** in mat coordinates (`TOP_STICKERS`), so they stay in place at any window size.
+- **Tab order:** projects, about, back. After the tip, focus goes to "projects".
+- **Hover (or keyboard focus):** a few pixels of lift with a small twist and roll.
+  - Seen straight down, a vertical lift barely shows, so the sticker also slides slightly toward the light, while its shadow stays on the mat, drifts the other way and darkens.

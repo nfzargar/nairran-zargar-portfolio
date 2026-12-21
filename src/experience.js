@@ -30,6 +30,8 @@ const POP_TIME = 0.28; // s, top-view stickers appearing
 // Top-view stickers, placed on the mat: centre as a fraction of the mat's half
 // width (u, right) and half depth (v, down the screen), width as a fraction of the mat width.
 const TOP_STICKERS = {
+  projects: { text: 'projects', fill: STICKER_COLORS.lime, u: -0.2, v: -0.12, frac: 0.2, yaw: -0.05 },
+  about: { text: 'about', fill: STICKER_COLORS.pink, u: 0.24, v: 0.06, frac: 0.15, yaw: 0.07 },
   back: { text: 'back', fill: STICKER_COLORS.yellow, u: -0.8, v: -0.72, frac: 0.085, yaw: 0.06 },
 };
 
@@ -83,8 +85,10 @@ export async function createExperience(api) {
 
   const click = frontSticker(FRONT_STICKERS.click);
   const tech = frontSticker(FRONT_STICKERS.tech);
+  const projects = frontSticker(TOP_STICKERS.projects);
+  const about = frontSticker(TOP_STICKERS.about);
   const back = frontSticker(TOP_STICKERS.back);
-  const topStickers = [back];
+  const topStickers = [projects, about, back]; // tab order
   const layout = () => {
     [click, tech].forEach(placeFront);
     topStickers.forEach(placeTop);
@@ -125,14 +129,19 @@ export async function createExperience(api) {
     const hit = createHitArea(layer, { label, onActivate, onHover: (on) => (h.target = on ? 1 : 0) });
     hits.set(s, hit);
   }
+  addTopHit(projects, 'Projects', () => openSection('projects', projects));
+  addTopHit(about, 'About', () => openSection('about', about));
   addTopHit(back, 'Back to the front view', () => setView('front'));
+  function openSection(name, sticker) {
+    // Stage 6: open the sheet.
+  }
   function setTopShown(k) {
     for (const s of topStickers) {
       s.root.visible = k > 0;
       s.setOpacity(k);
       s.shown = k;
       // Slapped on: drops from slightly above and settles.
-      s.lift.position.y = s.width * 0.25 * (1 - easeOutCubic(k));
+      s.popY = s.width * 0.25 * (1 - easeOutCubic(k));
     }
   }
   setTopShown(0);
@@ -231,10 +240,15 @@ export async function createExperience(api) {
     for (const s of topStickers) {
       const h = hover.get(s);
       h.v = reduced() ? h.target : h.v + (h.target - h.v) * ease(dt * 14);
-      // Hover: lift a few pixels and tilt a touch.
-      s.flat.position.y = s.thickness + 0.002 + s.width * 0.045 * h.v;
-      s.flat.rotation.y = 0.05 * h.v;
-      s.shadow.material.opacity = 0.42 * s.shown * (1 - 0.35 * h.v);
+      // Hover: lift a few pixels toward the light (away from its shadow) and tilt a touch.
+      const lift = s.width * 0.028 * h.v;
+      s.lift.position.set(-lift * 0.6, (s.popY ?? 0) + lift, -lift * 0.5);
+      s.lift.rotation.set(0.05 * h.v, -0.035 * h.v, 0.06 * h.v);
+      // The shadow stays on the mat: it drifts out the other way and spreads.
+      s.shadowBase ??= s.shadow.position.clone();
+      s.shadow.position.set(s.shadowBase.x + lift * 0.5, s.shadowBase.y, s.shadowBase.z + lift * 0.4);
+      s.shadow.scale.setScalar(1 + 0.05 * h.v);
+      s.shadow.material.opacity = (0.42 + 0.18 * h.v) * s.shown;
       if (s.root.visible) project(s, hits.get(s));
     }
   }
