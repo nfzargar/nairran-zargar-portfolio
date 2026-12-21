@@ -7,7 +7,7 @@
 //   hit.setVisible(true);
 
 const SVG = 'http://www.w3.org/2000/svg';
-const RING_GAP = 7; // px between the sticker and its focus ring
+const RING_GAP = 6; // px between the sticker and its focus ring
 
 export function createHitArea(layer, { label, onActivate, onHover }) {
   const el = document.createElement('button');
@@ -66,7 +66,7 @@ export function createHitArea(layer, { label, onActivate, onHover }) {
         const dx = x - cx;
         const dy = y - cy;
         const len = Math.hypot(dx, dy) || 1;
-        return [x + (dx / len) * RING_GAP * 1.4, y + (dy / len) * RING_GAP * 1.4];
+        return [x + Math.sign(dx) * RING_GAP, y + Math.sign(dy) * RING_GAP];
       });
       poly.setAttribute('points', grown.map((p) => p.join(',')).join(' '));
     },

@@ -22,6 +22,16 @@ const WIGGLE_LENGTH = 0.8; // s
 const PEEL_TIME = 0.9; // s
 const PEEL_CURL_END = 0.75; // the curl sweeps the sticker over this part of the peel...
 const PEEL_LIFT_START = 0.5; // ...while it lifts away and fades from here to the end
+const TIP_AT = 0.8; // the camera starts tipping over during the last 20% of the peel
+const TIP_TIME = 1.0; // s, front view to top-down
+const SIGN_TILT = 0.14; // rad the signs lean back as they fade
+const POP_TIME = 0.28; // s, top-view stickers appearing
+
+// Top-view stickers, placed on the mat: centre as a fraction of the mat's half
+// width (u, right) and half depth (v, down the screen), width as a fraction of the mat width.
+const TOP_STICKERS = {
+  back: { text: 'back', fill: STICKER_COLORS.yellow, u: -0.8, v: -0.72, frac: 0.085, yaw: 0.06 },
+};
 
 const ease = (k) => 1 - Math.exp(-k);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -61,9 +71,24 @@ export async function createExperience(api) {
     s.root.rotation.y = yaw;
   }
 
+  /** Top-view stickers sit at fixed spots on the mat. */
+  function placeTop(s) {
+    const { u, v, frac, yaw } = s.spec;
+    const m = api.matRect;
+    s.root.position.set(m.x + (u * m.width) / 2, api.matTopY, m.z + (v * m.depth) / 2);
+    s.root.scale.setScalar((frac * m.width) / s.width);
+    s.baseYaw = yaw;
+    s.root.rotation.y = yaw;
+  }
+
   const click = frontSticker(FRONT_STICKERS.click);
   const tech = frontSticker(FRONT_STICKERS.tech);
-  const layout = () => [click, tech].forEach(placeFront);
+  const back = frontSticker(TOP_STICKERS.back);
+  const topStickers = [back];
+  const layout = () => {
+    [click, tech].forEach(placeFront);
+    topStickers.forEach(placeTop);
+  };
   layout();
   cleanup.push(api.onLayout(layout));
 
@@ -76,13 +101,13 @@ export async function createExperience(api) {
         resolve();
         return;
       }
-      tweens.add({ t: 0, seconds, fn, resolve });
+      tweens.add({ start: performance.now(), seconds, fn, resolve });
     });
   }
-  function runTweens(dt) {
+  // Wall-clock time (like the camera tween), so slow frames don't put them out of step.
+  function runTweens(now) {
     for (const tw of tweens) {
-      tw.t += dt;
-      const k = clamp01(tw.t / tw.seconds);
+      const k = clamp01((now - tw.start) / 1000 / tw.seconds);
       tw.fn(k);
       if (k >= 1) {
         tweens.delete(tw);
@@ -90,6 +115,27 @@ export async function createExperience(api) {
       }
     }
   }
+
+  // --- top-view stickers: hidden until the camera arrives, then they pop on ---
+  const hover = new Map(); // sticker -> { v, target }
+  const hits = new Map(); // sticker -> hit area
+  function addTopHit(s, label, onActivate) {
+    const h = { v: 0, target: 0 };
+    hover.set(s, h);
+    const hit = createHitArea(layer, { label, onActivate, onHover: (on) => (h.target = on ? 1 : 0) });
+    hits.set(s, hit);
+  }
+  addTopHit(back, 'Back to the front view', () => setView('front'));
+  function setTopShown(k) {
+    for (const s of topStickers) {
+      s.root.visible = k > 0;
+      s.setOpacity(k);
+      s.shown = k;
+      // Slapped on: drops from slightly above and settles.
+      s.lift.position.y = s.width * 0.25 * (1 - easeOutCubic(k));
+    }
+  }
+  setTopShown(0);
 
   // --- click me: hit area, hover, wiggle ---
   let clickHover = 0;
@@ -122,15 +168,76 @@ export async function createExperience(api) {
     click.residue.material.opacity = smooth(clamp01(k / 0.55));
     click.lift.visible = k < 1;
   }
-  async function startPeel() {
-    if (peeling || peel > 0) return;
-    peeling = true;
-    clickHit.setDisabled(true);
-    await animate(PEEL_TIME, setPeel);
-    clickHit.setVisible(false);
-    peeling = false;
+  function startPeel() {
+    setView('top');
+  }
+
+  // --- views ---
+  let view = 'front';
+  let busy = false;
+  const allHits = () => [clickHit, ...hits.values()];
+  /** Signs: fade with a slight backward lean (0 = gone). */
+  const setSigns = (f) => api.setSignsFade(f, SIGN_TILT * (1 - f));
+
+  async function setView(name, { animate: animated = true } = {}) {
+    if (name === view || busy) return;
+    const instant = !animated || reduced();
+    busy = true;
+    allHits().forEach((h) => h.setDisabled(true));
+    const hadFocus = layer.contains(document.activeElement);
+    view = name;
+
+    if (name === 'top') {
+      peeling = true;
+      const run = (seconds, fn) => (instant ? (fn(1), Promise.resolve()) : animate(seconds, fn));
+      // Peel; the camera tips over and the signs fade during its last 20%.
+      const peelDone = run(PEEL_TIME, setPeel);
+      if (!instant) await animate(PEEL_TIME * TIP_AT, () => {});
+      clickHit.setVisible(false);
+      const camDone = api.setView('top', { animate: !instant, duration: TIP_TIME * 1000 });
+      const signsDone = run(TIP_TIME * 0.75, (k) => setSigns(1 - smooth(k)));
+      await Promise.all([peelDone, camDone, signsDone]);
+      peeling = false;
+      topStickers.forEach((s) => hits.get(s).setVisible(true));
+      await run(POP_TIME, setTopShown);
+    } else {
+      // Back: the top stickers lift off, the camera returns, the signs come back
+      // and "click me" sticks itself back down.
+      const run = (seconds, fn) => (instant ? (fn(1), Promise.resolve()) : animate(seconds, fn));
+      topStickers.forEach((s) => hits.get(s).setVisible(false));
+      await run(POP_TIME * 0.7, (k) => setTopShown(1 - k));
+      peeling = true;
+      const camDone = api.setView('front', { animate: !instant, duration: TIP_TIME * 1000 });
+      const signsDone = (async () => {
+        if (!instant) await animate(TIP_TIME * 0.25, () => {});
+        await run(TIP_TIME * 0.75, (k) => setSigns(smooth(k)));
+      })();
+      await camDone;
+      await run(PEEL_TIME, (k) => setPeel(1 - k));
+      await signsDone;
+      peeling = false;
+      clickHit.setVisible(true);
+    }
+
+    allHits().forEach((h) => h.setDisabled(false));
+    busy = false;
+    // Keep keyboard users where the action is.
+    if (hadFocus || name === 'top') (name === 'top' ? hits.get(topStickers[0]) : clickHit).focus();
   }
   if (import.meta.env.DEV) window.__setPeel = (k) => ((peeling = true), setPeel(k));
+
+  // Screen-space hit areas and hover for the top-view stickers.
+  function updateTopStickers(dt) {
+    for (const s of topStickers) {
+      const h = hover.get(s);
+      h.v = reduced() ? h.target : h.v + (h.target - h.v) * ease(dt * 14);
+      // Hover: lift a few pixels and tilt a touch.
+      s.flat.position.y = s.thickness + 0.002 + s.width * 0.045 * h.v;
+      s.flat.rotation.y = 0.05 * h.v;
+      s.shadow.material.opacity = 0.42 * s.shown * (1 - 0.35 * h.v);
+      if (s.root.visible) project(s, hits.get(s));
+    }
+  }
 
   // --- screen projection for hit areas ---
   const corners = [];
@@ -159,7 +266,8 @@ export async function createExperience(api) {
         const phase = t % WIGGLE_EVERY;
         if (phase < WIGGLE_LENGTH) wiggle = Math.sin((Math.PI * phase) / WIGGLE_LENGTH);
       }
-      runTweens(dt);
+      runTweens(now);
+      updateTopStickers(dt);
       if (!peeling && peel === 0) {
         click.root.rotation.y = click.baseYaw + 0.035 * Math.sin(t * 17) * wiggle;
         click.setCurl(0.03 * wiggle + 0.075 * clickHover);
@@ -169,12 +277,16 @@ export async function createExperience(api) {
   );
 
   return {
+    setView,
+    get view() {
+      return view;
+    },
     dispose() {
       cleanup.forEach((fn) => fn());
-      clickHit.dispose();
+      allHits().forEach((h) => h.dispose());
       layer.remove();
-      click.dispose();
-      tech.dispose();
+      [click, tech, ...topStickers].forEach((s) => s.dispose());
+      tweens.clear();
     },
   };
 }

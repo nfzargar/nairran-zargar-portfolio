@@ -23,8 +23,9 @@ try {
   document.documentElement.classList.add('no-webgl');
 }
 
-/** Phase 2 entry point: move the camera to 'front' or 'top'. */
+/** Move to 'front' or 'top' (with the stickers and signs in step). */
 export function setView(view, options) {
+  if (experience) return experience.setView(view, options);
   return scene ? scene.setView(view, options) : Promise.resolve();
 }
 

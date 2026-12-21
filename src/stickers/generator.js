@@ -447,16 +447,30 @@ export function makeSticker(text, fill, options = {}) {
   const dMax = Math.max(...ds);
   const dMin = Math.min(...ds);
 
+  // Hit-area corners: the die-cut's bounding box (the texture has clear padding).
+  let c0 = a.cols, c1 = 0, r0 = a.rows, r1 = 0;
+  for (let y = 0; y < a.rows; y++) {
+    for (let x = 0; x < a.cols; x++) {
+      if (!a.on[y * a.cols + x]) continue;
+      c0 = Math.min(c0, x);
+      c1 = Math.max(c1, x + 1);
+      r0 = Math.min(r0, y);
+      r1 = Math.max(r1, y + 1);
+    }
+  }
+  const ux = (c) => ((c * a.G) / a.W - 0.5) * width; // root x
+  const uz = (r) => ((r * a.G) / a.H - 0.5) * height; // root z (canvas rows run toward the viewer)
   const cornerLocal = [
-    new THREE.Vector3(-hw, 0, -hh),
-    new THREE.Vector3(hw, 0, -hh),
-    new THREE.Vector3(hw, 0, hh),
-    new THREE.Vector3(-hw, 0, hh),
+    new THREE.Vector3(ux(c0), 0, uz(r0)),
+    new THREE.Vector3(ux(c1), 0, uz(r0)),
+    new THREE.Vector3(ux(c1), 0, uz(r1)),
+    new THREE.Vector3(ux(c0), 0, uz(r1)),
   ];
 
   return {
     root,
     lift,
+    flat,
     width,
     height,
     thickness,

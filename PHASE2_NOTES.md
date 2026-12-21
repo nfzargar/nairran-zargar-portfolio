@@ -40,3 +40,20 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Timing:** the axis sweeps from the near-right corner (`peelDir`) over the first 75%. From 50% the sticker is pulled up and back over itself, the way a hand peels, and it fades out from 55%.
 - **What's left behind:** a faint pale adhesive outline of the die-cut, plus three tiny torn scraps (two paper, one pink) at the corner the peel started from. These fade in as the sticker comes off. The contact shadow fades out.
 - **Dev tool:** `window.__setPeel(k)` (dev server only) freezes the peel at any point, for checking frames.
+
+## Stage 4: camera tip
+
+**Done.**
+
+- **The tip:** at 80% of the peel (`TIP_AT`), the camera tweens to straight top-down in 1 s through `setView('top')`, using the camera's existing ease-in-out cubic.
+  - The top view frames the whole mat, with the far edge at the top of the screen (`cam.setTopFrame(mat.rect)`). The front view is unchanged.
+- **The signs:** they lean back slightly (`SIGN_TILT`, 0.14 rad) and fade over the first 75% of the tip.
+  - This needed a `uFade` uniform on the LED face shader. At 1 it renders exactly as before.
+  - Housing, metal and bolt materials turn transparent only while fading. The glow decal and the key light's shadow fade with them. At 0 the rig is hidden.
+- **"back":** a small yellow sticker, top-left of the mat. Top-view stickers are hidden in the front view and drop onto the mat (0.28 s) once the camera arrives.
+  - Decision: yellow, not blue. Blue on the blue mat was low-contrast.
+- **Reverse:** "back" lifts off, the camera returns, the signs fade back in, and "click me" re-sticks itself (the peel played backwards). Its residue fades as it goes down.
+- **Focus:** after the tip, focus moves to "back"; after returning, to "click me". Hidden buttons can't be focused.
+- **Skip link:** it now goes through the same state change, instantly. "click me" is peeled, the signs are hidden and "back" is shown, so the scene is never in a half state.
+- **Hit areas:** they use the die-cut's bounding box, not the texture's padded quad, so the focus ring hugs the sticker.
+- **Timing:** all tweens run on wall-clock time, like the camera, so slow frames can't put the sign fade out of step with the camera.
