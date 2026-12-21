@@ -2,22 +2,16 @@
 //   const exp = await createExperience(sceneApi);
 //   exp.dispose();
 //
-// Front view: a "click me" sticker (bottom right, clickable, wiggles) and a
-// "creative technologist" sticker (bottom left, decorative).
+// Front view: a "click me" sticker (clickable, wiggles) and decorative role
+// stickers. Top view: "projects", "about" and "back". All set in stickers/config.js.
 
 import * as THREE from 'three';
 import { loadStickerFont, makeSticker } from './stickers/generator.js';
-import { STICKER_COLORS } from './stickers/config.js';
+import { CLICK_STICKER, ROLES, STICKER_PALETTE, TOP_STICKERS } from './stickers/config.js';
+import { checkPalette } from './stickers/palette.js';
 import { createHitArea } from './ui/hitArea.js';
 import { createOverlay } from './ui/overlay.js';
 import { createSheet } from './ui/sheet.js';
-
-// Front-view placement in screen space (NDC of the resting front view):
-// centre x, y and the sticker's half-width as a fraction of the screen width.
-const FRONT_STICKERS = {
-  click: { text: 'click me', fill: STICKER_COLORS.pink, x: 0.58, y: -0.64, half: 0.2, yaw: -0.08 },
-  tech: { text: 'creative technologist', fill: STICKER_COLORS.orange, x: -0.52, y: -0.62, half: 0.27, yaw: 0.05 },
-};
 
 const WIGGLE_EVERY = 4.2; // s between wiggles
 const WIGGLE_LENGTH = 0.8; // s
@@ -28,14 +22,6 @@ const TIP_AT = 0.8; // the camera starts tipping over during the last 20% of the
 const TIP_TIME = 1.0; // s, front view to top-down
 const SIGN_TILT = 0.14; // rad the signs lean back as they fade
 const POP_TIME = 0.28; // s, top-view stickers appearing
-
-// Top-view stickers, placed on the mat: centre as a fraction of the mat's half
-// width (u, right) and half depth (v, down the screen), width as a fraction of the mat width.
-const TOP_STICKERS = {
-  projects: { text: 'projects', fill: STICKER_COLORS.lime, u: -0.2, v: -0.12, frac: 0.2, yaw: -0.05 },
-  about: { text: 'about', fill: STICKER_COLORS.pink, u: 0.24, v: 0.06, frac: 0.15, yaw: 0.07 },
-  back: { text: 'back', fill: STICKER_COLORS.yellow, u: -0.8, v: -0.72, frac: 0.085, yaw: 0.06 },
-};
 
 const ease = (k) => 1 - Math.exp(-k);
 const clamp01 = (x) => Math.min(1, Math.max(0, x));
@@ -52,51 +38,58 @@ export async function createExperience(api) {
   layer.className = 'sticker-layer';
   api.container.after(layer);
 
-  /** Make a sticker that sits at a screen position of the front view. */
-  function frontSticker(spec) {
-    const s = makeSticker(spec.text, spec.fill, {
-      width: 1,
+  /** Build a sticker from its config entry (built at 1 world unit per em, then scaled). */
+  function sticker(name, spec, clickable) {
+    const s = makeSticker(spec.text, STICKER_PALETTE[spec.color], {
+      em: 1,
       lightDir: api.lightDir,
       maxAnisotropy: api.maxAnisotropy,
     });
-    s.spec = spec;
+    Object.assign(s, { name, spec, clickable });
     api.scene.add(s.root);
     return s;
   }
-  function placeFront(s) {
-    const { x, y, half, yaw } = s.spec;
-    const p = api.frontGroundAt(x, y);
-    const l = api.frontGroundAt(x - half, y);
-    const r = api.frontGroundAt(x + half, y);
-    if (!p || !l || !r) return;
-    s.root.position.copy(p);
-    s.root.scale.setScalar(l.distanceTo(r) / s.width);
-    s.baseYaw = yaw;
-    s.root.rotation.y = yaw;
-  }
-
-  /** Top-view stickers sit at fixed spots on the mat. */
-  function placeTop(s) {
-    const { u, v, frac, yaw } = s.spec;
+  /** Size from the mat; position from the front view's screen (front) or the mat (top). */
+  function place(s) {
     const m = api.matRect;
-    s.root.position.set(m.x + (u * m.width) / 2, api.matTopY, m.z + (v * m.depth) / 2);
-    s.root.scale.setScalar((frac * m.width) / s.width);
-    s.baseYaw = yaw;
-    s.root.rotation.y = yaw;
+    s.root.scale.setScalar(s.spec.size * m.width);
+    if (s.spec.front) {
+      const { x, y, yaw } = s.spec.front;
+      const p = api.frontGroundAt(x, y);
+      if (p) s.root.position.copy(p);
+      s.baseYaw = yaw;
+    } else {
+      const { u, v, yaw } = s.spec.top;
+      s.root.position.set(m.x + (u * m.width) / 2, api.matTopY, m.z + (v * m.depth) / 2);
+      s.baseYaw = yaw;
+    }
+    s.root.rotation.y = s.baseYaw;
   }
 
-  const click = frontSticker(FRONT_STICKERS.click);
-  const tech = frontSticker(FRONT_STICKERS.tech);
-  const projects = frontSticker(TOP_STICKERS.projects);
-  const about = frontSticker(TOP_STICKERS.about);
-  const back = frontSticker(TOP_STICKERS.back);
+  const click = sticker('click me', CLICK_STICKER, true);
+  const roles = ROLES.map((r) => sticker(r.text, r, false));
+  const projects = sticker('projects', TOP_STICKERS.projects, true);
+  const about = sticker('about', TOP_STICKERS.about, true);
+  const back = sticker('back', TOP_STICKERS.back, true);
   const topStickers = [projects, about, back]; // tab order
-  const layout = () => {
-    [click, tech].forEach(placeFront);
-    topStickers.forEach(placeTop);
-  };
+  const all = [click, ...roles, ...topStickers];
+  const layout = () => all.forEach(place);
+
+  // Screen readers get the roles from a visually hidden paragraph.
+  const rolesText = document.querySelector('#roles-text');
+  if (rolesText) rolesText.textContent = ROLES.map((r) => r.text[0].toUpperCase() + r.text.slice(1)).join(', ');
+
   layout();
   cleanup.push(api.onLayout(layout));
+
+  if (import.meta.env.DEV) {
+    const problems = checkPalette(
+      all.map((s) => ({ name: s.name, color: s.spec.color, clickable: s.clickable, position: s.root.position })),
+      0.25
+    );
+    problems.forEach((p) => console.warn(`Sticker colours: ${p}`));
+    window.__stickers = all;
+  }
 
   // --- tweens, run from the frame loop (reduced motion: jump to the end) ---
   // Dev only: window.__clock (ms) overrides the tween clock, to step through frames.
@@ -268,19 +261,20 @@ export async function createExperience(api) {
     }
   }
 
-  // --- screen projection for hit areas ---
-  const corners = [];
+  // --- screen projection for hit areas: the die-cut outline and its focus ring ---
+  const pts = [];
   const v = new THREE.Vector3();
-  function project(sticker, hit) {
+  function toScreen(points) {
     const w = api.container.clientWidth;
     const h = api.container.clientHeight;
-    sticker.corners(corners);
-    hit.setQuad(
-      corners.map((c) => {
-        v.copy(c).project(api.camera);
-        return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h];
-      })
-    );
+    return points.map((c) => {
+      v.copy(c).project(api.camera);
+      return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h];
+    });
+  }
+  function project(sticker, hit) {
+    const shape = toScreen(sticker.outline('outline', pts));
+    hit.setShape(shape, toScreen(sticker.outline('ring', pts)));
   }
 
   cleanup.push(
@@ -316,7 +310,7 @@ export async function createExperience(api) {
       cleanup.forEach((fn) => fn());
       allHits().forEach((h) => h.dispose());
       layer.remove();
-      [click, tech, ...topStickers].forEach((s) => s.dispose());
+      all.forEach((s) => s.dispose());
       tweens.clear();
     },
   };

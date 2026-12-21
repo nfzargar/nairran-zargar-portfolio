@@ -3,11 +3,10 @@
 // outline (clip-path), and keyboard focus draws a ring that follows that outline.
 //
 //   const hit = createHitArea(layer, { label: 'Click me', onActivate, onHover });
-//   hit.setQuad(points);  // 4 screen points [x, y] in px, relative to the layer
+//   hit.setShape(outline, ring);  // screen points [x, y] in px, relative to the layer
 //   hit.setVisible(true);
 
 const SVG = 'http://www.w3.org/2000/svg';
-const RING_GAP = 6; // px between the sticker and its focus ring
 
 export function createHitArea(layer, { label, onActivate, onHover }) {
   const el = document.createElement('button');
@@ -16,7 +15,7 @@ export function createHitArea(layer, { label, onActivate, onHover }) {
   el.setAttribute('aria-label', label);
   el.hidden = true;
 
-  // Focus ring: an SVG outline of the sticker quad, grown by RING_GAP. Sits in the
+  // Focus ring: an SVG outline one stepped grid cell outside the sticker's die-cut. Sits in the
   // layer (not inside the button) so the button's clip-path doesn't cut it off.
   const ring = document.createElementNS(SVG, 'svg');
   ring.setAttribute('class', 'sticker-ring');
@@ -46,29 +45,20 @@ export function createHitArea(layer, { label, onActivate, onHover }) {
 
   return {
     el,
-    /** points: 4 screen corners [x, y] in px, in order around the sticker. */
-    setQuad(points) {
-      const xs = points.map((p) => p[0]);
-      const ys = points.map((p) => p[1]);
+    /**
+     * shape: screen points [x, y] (px) of the sticker's outline, clockwise;
+     * ring: the focus-ring outline, a little outside it.
+     */
+    setShape(shape, ring) {
+      const xs = shape.map((p) => p[0]);
+      const ys = shape.map((p) => p[1]);
       const minX = Math.min(...xs);
       const minY = Math.min(...ys);
-      const w = Math.max(...xs) - minX;
-      const h = Math.max(...ys) - minY;
       el.style.transform = `translate(${minX}px, ${minY}px)`;
-      el.style.width = `${w}px`;
-      el.style.height = `${h}px`;
-      el.style.clipPath = `polygon(${points.map(([x, y]) => `${x - minX}px ${y - minY}px`).join(', ')})`;
-
-      // Ring: grow the quad away from its centre by RING_GAP.
-      const cx = xs.reduce((a, b) => a + b, 0) / 4;
-      const cy = ys.reduce((a, b) => a + b, 0) / 4;
-      const grown = points.map(([x, y]) => {
-        const dx = x - cx;
-        const dy = y - cy;
-        const len = Math.hypot(dx, dy) || 1;
-        return [x + Math.sign(dx) * RING_GAP, y + Math.sign(dy) * RING_GAP];
-      });
-      poly.setAttribute('points', grown.map((p) => p.join(',')).join(' '));
+      el.style.width = `${Math.max(...xs) - minX}px`;
+      el.style.height = `${Math.max(...ys) - minY}px`;
+      el.style.clipPath = `polygon(${shape.map(([x, y]) => `${(x - minX).toFixed(1)}px ${(y - minY).toFixed(1)}px`).join(', ')})`;
+      poly.setAttribute('points', ring.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' '));
     },
     setVisible(v) {
       el.hidden = !v;

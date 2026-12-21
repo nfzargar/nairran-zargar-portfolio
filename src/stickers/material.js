@@ -69,7 +69,7 @@ const fragmentShader = /* glsl */ `
     vec3 col = base * shade * uExposure;
     // Cap brightness just under the LED signs' bloom threshold, so no fill colour glows.
     float lum = dot(col, vec3(0.2126, 0.7152, 0.0722));
-    col *= min(1.0, 0.5 / max(lum, 1e-4));
+    col *= min(1.0, 0.53 / max(lum, 1e-4)); // bloom threshold is 0.55
     gl_FragColor = vec4(col, tex.a * uOpacity);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

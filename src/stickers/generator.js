@@ -100,6 +100,65 @@ function threshold(a, t, soft = 0.05) {
   return out;
 }
 
+/**
+ * Outline of a grid shape as one closed loop of cell-corner points (the longest
+ * loop if there are several), interior on the right, collinear points dropped.
+ */
+function traceOutline(on, cols, rows) {
+  const isOn = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && on[y * cols + x] === 1;
+  const next = new Map(); // "x,y" -> [x, y] of the next corner
+  const key = (x, y) => `${x},${y}`;
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      if (!isOn(x, y)) continue;
+      if (!isOn(x, y - 1)) next.set(key(x, y), [x + 1, y]); // top, left to right
+      if (!isOn(x + 1, y)) next.set(key(x + 1, y), [x + 1, y + 1]); // right, downwards
+      if (!isOn(x, y + 1)) next.set(key(x + 1, y + 1), [x, y + 1]); // bottom, right to left
+      if (!isOn(x - 1, y)) next.set(key(x, y + 1), [x, y]); // left, upwards
+    }
+  }
+  let best = [];
+  const seen = new Set();
+  for (const start of next.keys()) {
+    if (seen.has(start)) continue;
+    const loop = [];
+    let k = start;
+    while (!seen.has(k) && next.has(k)) {
+      seen.add(k);
+      const [x, y] = k.split(',').map(Number);
+      loop.push([x, y]);
+      const n = next.get(k);
+      k = key(n[0], n[1]);
+    }
+    if (loop.length > best.length) best = loop;
+  }
+  // Drop points in the middle of straight runs.
+  return best.filter((p, i) => {
+    const a = best[(i - 1 + best.length) % best.length];
+    const b = best[(i + 1) % best.length];
+    return !((a[0] === p[0] && p[0] === b[0]) || (a[1] === p[1] && p[1] === b[1]));
+  });
+}
+
+/** The grid shape grown by one cell all round (8-neighbourhood). */
+function growCells(on, cols, rows) {
+  const out = new Uint8Array(on.length);
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      let v = 0;
+      for (let dy = -1; dy <= 1 && !v; dy++) {
+        for (let dx = -1; dx <= 1 && !v; dx++) {
+          const xx = x + dx;
+          const yy = y + dy;
+          if (xx >= 0 && yy >= 0 && xx < cols && yy < rows && on[yy * cols + xx]) v = 1;
+        }
+      }
+      out[y * cols + x] = v;
+    }
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------- art ----
 
 /**
@@ -111,26 +170,36 @@ function drawStickerArt(text, fill) {
   const probe = canvas(8, 8).getContext('2d');
   const fontAt = (px) => `${STICKER_FONT.weight} ${px}px ${fontFamily}`;
 
-  // Fit the font size so the canvas stays within MAX_CANVAS.
-  probe.font = fontAt(BASE_FONT_PX);
-  let m = probe.measureText(text);
-  const w0 = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
+  // One word per line, stacked and centred with a tight line height.
+  const lines = text.trim().split(/\s+/);
+  const measure = (px) => {
+    probe.font = fontAt(px);
+    const ms = lines.map((l) => probe.measureText(l));
+    const widths = ms.map((m) => m.actualBoundingBoxLeft + m.actualBoundingBoxRight);
+    const asc = ms[0].actualBoundingBoxAscent;
+    const desc = ms[ms.length - 1].actualBoundingBoxDescent;
+    const advance = px * st.lineHeight;
+    return { ms, widths, textW: Math.max(...widths), asc, advance, textH: asc + advance * (lines.length - 1) + desc };
+  };
+  // Fit the font size so the canvas stays within MAX_CANVAS both ways.
   const padFrac = st.dilate + st.grid * 2.5;
-  const fontPx = Math.min(BASE_FONT_PX, Math.floor((MAX_CANVAS / (w0 / BASE_FONT_PX + 2 * padFrac)) * 0.98));
-  probe.font = fontAt(fontPx);
-  m = probe.measureText(text);
-  const textW = m.actualBoundingBoxLeft + m.actualBoundingBoxRight;
-  const asc = m.actualBoundingBoxAscent;
-  const desc = m.actualBoundingBoxDescent;
+  const m0 = measure(BASE_FONT_PX);
+  const fit = (size) => Math.floor((MAX_CANVAS / (size / BASE_FONT_PX + 2 * padFrac)) * 0.98);
+  const fontPx = Math.min(BASE_FONT_PX, fit(m0.textW), fit(m0.textH));
+  const tm = measure(fontPx);
 
   const G = Math.max(4, Math.round(st.grid * fontPx)); // grid cell, px
   const pad = fontPx * padFrac;
-  const cols = Math.ceil((textW + 2 * pad) / G);
-  const rows = Math.ceil((asc + desc + 2 * pad) / G);
+  const cols = Math.ceil((tm.textW + 2 * pad) / G);
+  const rows = Math.ceil((tm.textH + 2 * pad) / G);
   const W = cols * G;
   const H = rows * G;
-  const x0 = (W - textW) / 2 + m.actualBoundingBoxLeft;
-  const y0 = (H - (asc + desc)) / 2 + asc;
+  const top = (H - tm.textH) / 2 + tm.asc; // first baseline
+  const placed = lines.map((l, i) => ({
+    text: l,
+    x: (W - tm.widths[i]) / 2 + tm.ms[i].actualBoundingBoxLeft,
+    y: top + i * tm.advance,
+  }));
 
   const textCanvas = (strokeW = 0) => {
     const c = canvas(W, H);
@@ -138,11 +207,11 @@ function drawStickerArt(text, fill) {
     g.font = fontAt(fontPx);
     g.textBaseline = 'alphabetic';
     g.fillStyle = g.strokeStyle = '#000';
-    g.fillText(text, x0, y0);
-    if (strokeW > 0) {
-      g.lineJoin = 'round';
-      g.lineWidth = strokeW;
-      g.strokeText(text, x0, y0);
+    g.lineJoin = 'round';
+    g.lineWidth = strokeW;
+    for (const l of placed) {
+      g.fillText(l.text, l.x, l.y);
+      if (strokeW > 0) g.strokeText(l.text, l.x, l.y);
     }
     return c;
   };
@@ -261,13 +330,13 @@ function drawStickerArt(text, fill) {
   ig.putImageData(id, 0, 0);
   g.drawImage(inkCanvas, 0, 0);
 
-  return { art, W, H, G, cols, rows, on, edges, fillCells, edgePx };
+  return { art, W, H, G, cols, rows, on, edges, fillCells, edgePx, fontPx };
 }
 
 /** Soft contact shadow: the die-cut shape, blurred. */
 function drawShadow(a) {
   const s = 0.25;
-  const blurPx = Math.max(4, a.G * s * 1.2);
+  const blurPx = Math.max(1.5, a.G * s * 0.45); // tight: flat vinyl, not a thick card
   const m = Math.ceil(blurPx * 3);
   const c = canvas(Math.ceil(a.W * s) + m * 2, Math.ceil(a.H * s) + m * 2);
   const g = c.getContext('2d');
@@ -338,23 +407,25 @@ function drawResidue(a, fill, peelDir) {
  * Build a sticker.
  *   text      the label (keep it short; lowercase reads best in this font)
  *   fill      CSS colour of the flat fill
- *   options   width       world width of the sticker
+ *            (multi-word text is stacked one word per line)
+ *   options   em          world size of one font em (sets the sticker's size; default 0.1)
  *             lightDir    world direction toward the key light (Vector3, shared)
- *             thickness   world thickness of the paper (default 1.2% of the width)
+ *             thickness   world thickness of the vinyl (default 0.3% of the width)
  *             peelDir     sticker-space direction the peel travels toward (Vector2)
- * Returns { root, width, height, curl, setLift, setShadowOpacity, residue, corners(), dispose() }.
+ * Returns { root, width, height, curl, setLift, setShadowOpacity, residue, outline(), dispose() }.
  */
 export function makeSticker(text, fill, options = {}) {
   const {
-    width = 1,
+    em = 0.1,
     lightDir = new THREE.Vector3(-0.4, 0.8, 0.45).normalize(),
-    thickness = width * 0.012,
     peelDir = new THREE.Vector2(0.86, -0.5).normalize(),
     maxAnisotropy = 8,
   } = options;
 
   const a = drawStickerArt(text, fill);
+  const width = (em * a.W) / a.fontPx;
   const height = (width * a.H) / a.W;
+  const thickness = options.thickness ?? width * 0.003; // a hairline edge: flat vinyl
   const disposables = [];
   const tex = (c) => {
     const t = new THREE.CanvasTexture(c);
@@ -417,7 +488,7 @@ export function makeSticker(text, fill, options = {}) {
   const artTex = tex(a.art);
   const flat = new THREE.Group();
   flat.rotation.x = -Math.PI / 2; // lie on the mat: local +Z = up
-  flat.position.y = thickness + 0.002;
+  flat.position.y = thickness + width * 0.0005;
   lift.add(flat);
   [0, -thickness * 0.5, -thickness].forEach((offset, i) => {
     const mat = createStickerMaterial({
@@ -447,25 +518,11 @@ export function makeSticker(text, fill, options = {}) {
   const dMax = Math.max(...ds);
   const dMin = Math.min(...ds);
 
-  // Hit-area corners: the die-cut's bounding box (the texture has clear padding).
-  let c0 = a.cols, c1 = 0, r0 = a.rows, r1 = 0;
-  for (let y = 0; y < a.rows; y++) {
-    for (let x = 0; x < a.cols; x++) {
-      if (!a.on[y * a.cols + x]) continue;
-      c0 = Math.min(c0, x);
-      c1 = Math.max(c1, x + 1);
-      r0 = Math.min(r0, y);
-      r1 = Math.max(r1, y + 1);
-    }
-  }
-  const ux = (c) => ((c * a.G) / a.W - 0.5) * width; // root x
-  const uz = (r) => ((r * a.G) / a.H - 0.5) * height; // root z (canvas rows run toward the viewer)
-  const cornerLocal = [
-    new THREE.Vector3(ux(c0), 0, uz(r0)),
-    new THREE.Vector3(ux(c1), 0, uz(r0)),
-    new THREE.Vector3(ux(c1), 0, uz(r1)),
-    new THREE.Vector3(ux(c0), 0, uz(r1)),
-  ];
+  // Hit-area shape: the die-cut outline itself, and a stepped ring one grid cell
+  // outside it for the focus ring (root space; canvas rows run toward the viewer).
+  const toLocal = ([c, r]) => new THREE.Vector3(((c * a.G) / a.W - 0.5) * width, 0, ((r * a.G) / a.H - 0.5) * height);
+  const outlineLocal = traceOutline(a.on, a.cols, a.rows).map(toLocal);
+  const ringLocal = traceOutline(growCells(a.on, a.cols, a.rows), a.cols, a.rows).map(toLocal);
 
   return {
     root,
@@ -487,10 +544,12 @@ export function makeSticker(text, fill, options = {}) {
     setOpacity(o) {
       curl.uOpacity.value = o;
     },
-    /** World corners of the sticker (on the mat), for screen hit areas. */
-    corners(target = []) {
+    /** World points of the die-cut outline (which: 'outline' or 'ring'), for screen hit areas. */
+    outline(which = 'outline', target = []) {
       root.updateWorldMatrix(true, false);
-      cornerLocal.forEach((c, i) => {
+      const pts = which === 'ring' ? ringLocal : outlineLocal;
+      target.length = pts.length;
+      pts.forEach((c, i) => {
         target[i] = (target[i] ?? new THREE.Vector3()).copy(c).applyMatrix4(root.matrixWorld);
       });
       return target;

@@ -134,3 +134,34 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Resizing mid-transition:** layouts re-place stickers on resize, but resizing during a peel or tip wasn't tested beyond the camera re-targeting its tween.
 - **Crumple texture:** the copy of the sheet is painted from the first screen of the sheet. If someone scrolls a long sheet before closing, the ball shows the top of it, not what they were reading. Fine with the placeholders; worth a look once real content makes sheets scroll.
 - **Bundle size:** three.js could be split out with a manual chunk if load time matters.
+
+---
+
+# Revision round
+
+## R1: sticker look, colour and placement
+
+**Done.**
+
+- **Thinner:** the paper-edge layers sit at a quarter of their old offset (thickness 0.3% of the width, was 1.2%), so only a hairline edge shows. The contact shadow's blur is about a third of what it was, and its offset scales with the thinner paper. They read as flat vinyl.
+- **One word per line:**
+  - The generator splits on spaces and stacks the words, centred, with a line height of 0.86 (`STICKER_STYLE.lineHeight`).
+  - The die-cut is built from the stacked mask, so it hugs the whole stack.
+  - Hit areas follow the traced die-cut outline itself (clicks just outside the shape no longer count). The focus ring is the same outline grown by one grid cell, a stepped echo of the cut.
+  - aria-labels are unchanged; they were already written per sticker.
+- **Sizes:** each sticker has one `size` in config: the world size of a font em, as a fraction of the mat width. A sticker is then the same physical size in both views, whatever its word count.
+  - "projects" 0.0368 and "about" 0.0353 are exactly their previous sizes (measured: they were 20% and 15% of the mat width).
+  - Then "click me" 0.030, "creative technologist" 0.024, and "back" 0.015, the smallest.
+- **Placement:** "click me" moved from NDC (0.58, -0.64) to (0.42, -0.44), and "creative technologist" from (-0.52, -0.62) to (-0.36, -0.42). That's up 10% of the viewport height and in 8% of the width.
+  - Checked at 1440×900 and 1920×1080: both stickers sit clear of the signs, the posts and each other.
+  - "about" (top view) moved slightly up and right, so it stays clear of the peel residue.
+- **Colours:** one palette, `STICKER_PALETTE` in `src/stickers/config.js`.
+  - Clickable colours are listed in `CLICKABLE_COLORS`.
+  - The rules are checked in dev by `src/stickers/palette.js`, which warns in the console if one breaks.
+  - Blue is gone.
+  - Final assignments, used as given: click me hot pink `#ff4fc8`, projects lime `#b8f03c`, about off-white `#f1ede2`, back yellow `#ffd43b`, creative technologist orange `#ff8a24`, interactive designer lilac `#c3a2ff`, product designer teal-mint `#3fe0c5`, graphic designer tomato `#f2452f`.
+  - Clickable stickers (pink, lime, off-white, yellow) and decorative ones (orange, lilac, teal-mint, tomato) never overlap.
+  - Teal-mint is clearly bluer than the lime. Orange was pushed a little toward amber so it stays apart from tomato.
+- **Brightness:** the material's luminance cap went from 0.50 to 0.53, still under the bloom threshold of 0.55.
+  - At 0.50, off-white came out a dull grey. At 0.53 it reads as light off-white and doesn't glow.
+  - Other fills are below the cap anyway, so they're unchanged.
