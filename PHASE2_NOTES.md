@@ -29,3 +29,14 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Accessibility:** each clickable sticker is a real `<button>` over the canvas (`src/ui/hitArea.js`).
   - It's clipped to the sticker's projected outline every frame and has a descriptive `aria-label`.
   - Keyboard focus shows a dashed paper-white ring with a dark halo that follows the sticker's outline. It reads on both the mat and the sticker, and the dashes march only when motion is allowed.
+
+## Stage 3: peel
+
+**Done.** 0.9 s (`PEEL_TIME`).
+
+- **Shader:** the vertex shader wraps everything past a moving axis line around a cylinder.
+  - Past ~140° of bend (`uMaxAngle`), the paper carries on straight along the tangent, so the peeled part is a rising flap.
+  - Decision: I tried a pure page curl first (the paper rolls all the way over and lies flipped). It looked like a shelf sticking out past the sticker, so the flap model replaced it.
+- **Timing:** the axis sweeps from the near-right corner (`peelDir`) over the first 75%. From 50% the sticker is pulled up and back over itself, the way a hand peels, and it fades out from 55%.
+- **What's left behind:** a faint pale adhesive outline of the die-cut, plus three tiny torn scraps (two paper, one pink) at the corner the peel started from. These fade in as the sticker comes off. The contact shadow fades out.
+- **Dev tool:** `window.__setPeel(k)` (dev server only) freezes the peel at any point, for checking frames.

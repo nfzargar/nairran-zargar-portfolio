@@ -291,10 +291,10 @@ function drawResidue(a, fill, peelDir) {
   const c = canvas(Math.ceil(a.W * s), Math.ceil(a.H * s));
   const g = c.getContext('2d');
   g.scale(s, s);
-  g.fillStyle = 'rgba(255,255,255,0.07)';
+  g.fillStyle = 'rgba(255,255,255,0.012)';
   a.fillCells(g, 0);
-  g.strokeStyle = 'rgba(245,248,255,0.42)';
-  g.lineWidth = Math.max(3, a.G * 0.22);
+  g.strokeStyle = 'rgba(245,248,255,0.2)';
+  g.lineWidth = Math.max(3, a.G * 0.16);
   g.lineJoin = 'round';
   g.beginPath();
   for (const [ax, ay, bx, by] of a.edges) {
@@ -312,7 +312,7 @@ function drawResidue(a, fill, peelDir) {
     if (!e) return;
     const cx = (e[0] + e[2]) / 2;
     const cy = (e[1] + e[3]) / 2;
-    const r = a.G * (0.35 + 0.18 * i);
+    const r = a.G * (0.5 + 0.2 * i);
     g.fillStyle = i === 1 ? fill : '#f7f3ea';
     g.globalAlpha = 0.95;
     g.beginPath();
@@ -461,13 +461,14 @@ export function makeSticker(text, fill, options = {}) {
     height,
     thickness,
     curl,
+    peelDir,
     residue,
     shadow,
     dMin,
     dMax,
-    /** Peel axis from 0 (flat) to 1 (axis past the far edge: fully curled over). */
+    /** Peel axis from 0 (flat) to 1 (axis at the last edge: the whole sticker is off the mat). */
     setCurl(k) {
-      curl.uAxis.value = k <= 0 ? 1e3 : dMax - (dMax - dMin + Math.PI * curl.uRadius.value) * k;
+      curl.uAxis.value = k <= 0 ? 1e3 : dMax - (dMax - dMin) * k;
     },
     setOpacity(o) {
       curl.uOpacity.value = o;

@@ -1,7 +1,8 @@
 // Sticker material: a subdivided plane (local XY, +Z = away from the mat) that
 // can peel. Everything past a straight axis line is wrapped around a cylinder
-// of radius uRadius lying on the sticker, and beyond half a turn it lies flipped
-// on top (page curl). The axis sits at distance uAxis along uDir; moving uAxis
+// of radius uRadius lying on the sticker (page curl), and past uMaxAngle of
+// bend it carries on straight along the tangent: the peeled flap rising off
+// the mat, as when a sticker is pulled up by its corner. The axis sits at distance uAxis along uDir; moving uAxis
 // down peels more of the sticker.
 //
 // Layers: the printed top (mode 0) and a couple of paper-edge layers below it
@@ -15,6 +16,7 @@ const vertexShader = /* glsl */ `
   uniform vec2 uDir;
   uniform float uRadius;
   uniform float uOffset;   // layer offset along the normal (negative = below the print)
+  uniform float uMaxAngle; // bend (radians) after which the flap goes straight
   varying vec2 vUv;
   varying vec3 vNormalW;
 
@@ -30,16 +32,12 @@ const vertexShader = /* glsl */ `
     vec3 n = vec3(0.0, 0.0, 1.0);
     if (s > 0.0) {
       float r = uRadius;
-      float th = s / r;
-      if (th < PI) {
-        float dd = uAxis + r * sin(th);
-        pos = vec3(along + dd * uDir, r * (1.0 - cos(th)));
-        n = vec3(-sin(th) * uDir, cos(th));
-      } else {
-        float dd = uAxis - (s - PI * r);
-        pos = vec3(along + dd * uDir, 2.0 * r);
-        n = vec3(0.0, 0.0, -1.0);
-      }
+      float th = min(s / r, uMaxAngle);
+      float dd = uAxis + r * sin(th);
+      pos = vec3(along + dd * uDir, r * (1.0 - cos(th)));
+      n = vec3(-sin(th) * uDir, cos(th));
+      float rest = s - th * r;           // past the bend: straight along the tangent
+      pos += rest * vec3(cos(th) * uDir, sin(th));
     }
     pos += n * uOffset;
     vNormalW = normalize(mat3(modelMatrix) * n);
@@ -84,6 +82,7 @@ export function createCurlUniforms({ dir, radius }) {
     uAxis: { value: 1e3 }, // far past the sticker: flat
     uDir: { value: dir.clone() },
     uRadius: { value: radius },
+    uMaxAngle: { value: 2.45 },
     uOpacity: { value: 1 },
   };
 }
