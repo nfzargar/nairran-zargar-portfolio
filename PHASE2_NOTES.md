@@ -267,3 +267,28 @@ Checked against the production build (`npm run build` + `vite preview`), at 1440
 - **Hit area:** the clickable area and focus ring follow its die-cut, so the tap target grew with it.
 - **Overlaps:** none at 1440×900 or 1920×1080.
 - **Size rule:** the earlier rule that no two decorative stickers share a size isn't affected. "back" is clickable, and its 0.027 matching "graphic designer" is allowed.
+
+## Stage 3: paper-like peel residue
+
+**Done.** `drawResidue` in `src/stickers/generator.js` was rewritten. The translucent adhesive film, its blotches and the glue line along the cut are all gone. What's left is paper that tore off and stayed stuck.
+
+- **Torn patches (4) of thin paper:**
+  - Irregular, jagged outlines, mostly where the tear began.
+  - Grained, lightly mottled, with 2–4 thin spots each where the blue shows through. The thin spots are partial cut-outs with soft torn edges.
+- **Strips (10):**
+  - Long and thin, from 3:1 to 8:1, with varied widths.
+  - They alternate between running along the pull and across it, with a little random angle.
+  - The ends are torn rougher than the long sides.
+  - Three curl up at one end. Each curled end has a gradient to a lighter edge, a faint crease where it bends, and a thin soft shadow thrown a little further out.
+- **Torn edges everywhere:**
+  - Every outline is walked in small steps and pushed in and out along its normal by smoothed noise plus fine jitter.
+  - Each edge gets a slightly lighter torn rim and a fringe of short, curved, lighter fibres poking outward.
+- **Crumbs:** clusters of 3–6 tiny rolled pills at four outline corners and at four points on the die-cut edge. Each is shaded like a rolled ball (lit toward the key light) with its own small shadow, plus a few stray fibres.
+- **Material:**
+  - Matte paper in five tones from cream to light grey. Every piece is filled with a procedural grain pattern: speckle noise plus faint fibres, not flat colour.
+  - Each piece has a thin contact shadow.
+  - Three pieces keep a thin edge of the sticker's pink.
+  - Every tone is at or under ~0.5 linear luminance, under the 0.55 bloom threshold. Nothing glows.
+- **Fixed seed:** unchanged. The texture is drawn once, so every peel leaves identical residue that never builds up.
+- **Re-sticking:** when "click me" sticks back down, the residue still shows round its edges.
+- **Sizing:** a first pass used smaller pieces, which looked like scattered specks from the front camera. Patches (1.7–2.6 cells across) and strips (2–4.6 cells long) were enlarged until they read as a torn label.

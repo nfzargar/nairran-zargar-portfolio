@@ -362,15 +362,53 @@ function seeded(seed) {
   };
 }
 const RESIDUE_SEED = 20261221;
-// Paper white, pre-dimmed: this layer is unlit, and full white would cross the LED
-// bloom threshold. Matches the stickers' brightness cap.
-const SCRAP_PAPER = '#bcb8b0'; // ~0.5 linear, under the 0.55 bloom threshold
+// Paper, cream to light grey. This layer is unlit, so every tone is pre-dimmed to
+// at most ~0.5 linear luminance: under the 0.55 bloom threshold, like the stickers.
+const PAPER_TONES = ['#b8b1a2', '#b5afa3', '#b1ada5', '#b6b0a5', '#afaba4'];
+const FIBRE = [196, 190, 178]; // loose fibres at torn edges: a touch lighter
+const HIGHLIGHT = [200, 195, 184]; // the lifted end of a curl catching the light
+
+/** A repeating paper-grain fill: the tone, speckled, with faint fibres through it. */
+function grainPattern(g, tone, rand) {
+  const n = 96;
+  const c = canvas(n, n);
+  const x = c.getContext('2d');
+  x.fillStyle = tone;
+  x.fillRect(0, 0, n, n);
+  const img = x.getImageData(0, 0, n, n);
+  const d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const v = (rand() - 0.55) * 14;
+    d[i] += v;
+    d[i + 1] += v;
+    d[i + 2] += v;
+  }
+  x.putImageData(img, 0, 0);
+  x.lineWidth = 0.7;
+  for (let i = 0; i < 46; i++) {
+    x.strokeStyle = rand() < 0.45 ? 'rgba(255,250,240,0.07)' : 'rgba(60,52,40,0.09)';
+    const px = rand() * n;
+    const py = rand() * n;
+    const a = rand() * Math.PI;
+    const l = 4 + rand() * 12;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.quadraticCurveTo(px + Math.cos(a + 0.4) * l * 0.5, py + Math.sin(a + 0.4) * l * 0.5, px + Math.cos(a) * l, py + Math.sin(a) * l);
+    x.stroke();
+  }
+  return g.createPattern(c, 'repeat');
+}
 
 /**
- * What's left on the mat after peeling: a patchy, uneven adhesive ghost with
- * gaps and a broken outline, and 14 torn scraps (corner pieces, slivers along
- * the cut, curled bits, rolled crumbs) clustered where the peel began and
- * ended, each with a tiny contact shadow. Fixed seed: identical every peel.
+ * What's left on the mat when the paper sticker is peeled: the bits of paper that
+ * tore off and stayed stuck, as if they'd need a fingernail to scrape away.
+ *   - 4 larger torn patches of thin paper, with grain and a few thin spots the
+ *     mat's blue shows through
+ *   - 10 long, thin torn strips (3:1 to 8:1), some along the pull and some across
+ *     it; three curl up at one end (lighter lifted edge, thin soft shadow under it)
+ *   - clusters of crumbs and rolled pills along the die-cut edge and at the corners
+ * Every edge is torn: noise-displaced, with a fringe of lighter fibres. A few
+ * pieces keep a thin edge of the sticker's colour. Fixed seed: identical each peel.
  */
 function drawResidue(a, fill, peelDir) {
   const rand = seeded(RESIDUE_SEED);
@@ -380,195 +418,276 @@ function drawResidue(a, fill, peelDir) {
   const g = c.getContext('2d');
   g.scale(s, s);
   const G = a.G;
+  const px = 1 / s; // one canvas pixel, in art units
+  const rgba = ([r, gg, b], al) => `rgba(${r},${gg},${b},${al})`;
+  const tones = PAPER_TONES.map((t) => grainPattern(g, t, rand));
 
-  // --- adhesive ghost: soft patches inside the cut, with gaps ---
-  g.save();
-  g.beginPath();
-  for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) if (a.on[y * a.cols + x]) g.rect(x * G, y * G, G, G);
-  g.clip();
-  // A faint film over the whole cut...
-  g.fillStyle = 'rgba(236,241,255,0.045)';
-  g.fillRect(0, 0, a.W, a.H);
-  // ...thicker in irregular blotches (torn-looking polygons, not circles)...
-  const blotch = (x, y, r) => {
-    g.beginPath();
-    const n = 9;
-    for (let k = 0; k < n; k++) {
-      const ang = (k / n) * Math.PI * 2;
-      const rad = r * rr(0.45, 1);
-      g.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad * rr(0.5, 0.9));
-    }
-    g.closePath();
-  };
-  g.filter = `blur(${G * 0.08}px)`;
-  for (let i = 0; i < 90; i++) {
-    g.fillStyle = `rgba(236,241,255,${rr(0.02, 0.06)})`;
-    blotch(rr(0, a.W), rr(0, a.H), G * rr(0.25, 0.9));
-    g.fill();
-  }
-  // ...and streaky gaps where the glue came away with the sticker.
-  g.globalCompositeOperation = 'destination-out';
-  for (let i = 0; i < 26; i++) {
-    g.save();
-    g.translate(rr(0, a.W), rr(0, a.H));
-    g.rotate(rr(-0.5, 0.5) + (peelDir.y > 0 ? 0.5 : -0.5)); // roughly along the pull
-    g.scale(rr(1.5, 3), 1);
-    g.fillStyle = `rgba(0,0,0,${rr(0.6, 1)})`;
-    blotch(0, 0, G * rr(0.25, 0.7));
-    g.fill();
-    g.restore();
-  }
-  g.restore();
-  g.filter = 'none';
-
-  // Broken outline along the cut: glue squeezed out at the edge, in uneven runs.
-  g.lineCap = 'round';
-  for (const [ax, ay, bx, by] of a.edges) {
-    if (rand() < 0.22) continue; // gap
-    g.strokeStyle = `rgba(242,246,255,${rr(0.12, 0.32)})`;
-    g.lineWidth = G * rr(0.08, 0.22);
-    const t0 = rr(0, 0.25);
-    const t1 = rr(0.7, 1);
-    g.beginPath();
-    g.moveTo(ax + (bx - ax) * t0, ay + (by - ay) * t0);
-    g.lineTo(ax + (bx - ax) * t1, ay + (by - ay) * t1);
-    g.stroke();
-  }
-
-  // --- where the peel began and ended: outline corners ranked along peelDir ---
-  // peelDir is in sticker space (x right, y up); canvas y runs down.
+  // The pull, in canvas space (peelDir is x right, y up; canvas y runs down).
+  const pull = Math.atan2(-peelDir.y, peelDir.x);
   const along = ([x, y]) => x * peelDir.x - y * peelDir.y;
-  const corners = traceOutline(a.on, a.cols, a.rows).map(([x, y]) => [x * G, y * G]);
-  const byPeel = [...corners].sort((p, q) => along(q) - along(p));
-  const startC = byPeel.slice(0, 3);
-  const endC = byPeel.slice(-3);
-  const centre = [a.W / 2, a.H / 2];
-  const edgeMid = (e) => [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2, e[0] === e[2] ? 'v' : 'h'];
-  const edgesBy = [...a.edges].map(edgeMid).sort((p, q) => along(q) - along(p));
-  const nearStart = edgesBy.slice(0, Math.max(4, Math.floor(edgesBy.length * 0.18)));
-  const nearEnd = edgesBy.slice(-Math.max(4, Math.floor(edgesBy.length * 0.12)));
-  // Each scrap takes its own spot: shuffle the candidate edges once, then walk them.
-  const shuffle = (arr) => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(rand() * (i + 1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  };
-  shuffle(nearStart);
-  shuffle(nearEnd);
-  let si = 0;
-  let ei = 0;
-  const pick = (arr) => (arr === nearStart ? nearStart[si++ % nearStart.length] : nearEnd[ei++ % nearEnd.length]);
+  const clampX = (x) => Math.min(a.W - G * 0.6, Math.max(G * 0.6, x));
+  const clampY = (y) => Math.min(a.H - G * 0.6, Math.max(G * 0.6, y));
 
-  // Each scrap: draw its shape twice, first as a tiny soft shadow, then the paper.
-  function scrap(path, color, curl = 0) {
-    g.save();
-    g.fillStyle = 'rgba(0,0,0,0.38)';
-    g.filter = `blur(${Math.max(0.6, G * 0.04)}px)`;
-    g.translate(G * 0.05, G * 0.06);
-    path();
-    g.fill();
-    g.restore();
-    g.fillStyle = color;
-    path();
-    g.fill();
-    if (curl) {
-      // Curled bit: a lighter band where it lifts and a darker crease, matte.
-      g.save();
-      path();
-      g.clip();
-      g.strokeStyle = 'rgba(255,255,255,0.35)';
-      g.lineWidth = G * 0.08 * curl;
-      g.stroke();
-      g.restore();
+  // Inside the die-cut: the cells, ranked from where the peel began to where it ended.
+  const cells = [];
+  for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) if (a.on[y * a.cols + x]) cells.push([(x + 0.5) * G, (y + 0.5) * G]);
+  cells.sort((p, q) => along(q) - along(p));
+  const cellIn = (lo, hi) => cells[Math.floor(rr(lo, hi) * (cells.length - 1))];
+  const corners = traceOutline(a.on, a.cols, a.rows).map(([x, y]) => [x * G, y * G]);
+  corners.sort((p, q) => along(q) - along(p));
+  const edges = a.edges.map((e) => [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2]);
+
+  // A torn outline: walk the rough polygon in small steps, pushing each point in
+  // or out along the edge normal by smoothed noise plus fine jitter. Each vertex
+  // may carry its own amplitude for the edge that leaves it.
+  function torn(poly, amp, step = G * 0.045) {
+    const out = [];
+    let v = 0;
+    for (let i = 0; i < poly.length; i++) {
+      const [x0, y0, e = amp] = poly[i];
+      const [x1, y1] = poly[(i + 1) % poly.length];
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const L = Math.hypot(dx, dy) || 1;
+      const nx = -dy / L;
+      const ny = dx / L;
+      const n = Math.max(2, Math.ceil(L / step));
+      for (let k = 0; k < n; k++) {
+        const t = k / n;
+        v = v * 0.72 + rr(-1, 1) * 0.55;
+        const d = (v + rr(-0.4, 0.4)) * e;
+        out.push([x0 + dx * t + nx * d, y0 + dy * t + ny * d, nx, ny]);
+      }
     }
+    return out;
   }
-  const jagged = (pts, amp) => {
+  const trace = (pts) => {
     g.beginPath();
-    pts.forEach(([x, y], i) => {
-      const jx = x + rr(-amp, amp);
-      const jy = y + rr(-amp, amp);
-      if (i === 0) g.moveTo(jx, jy);
-      else g.lineTo(jx, jy);
-    });
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
     g.closePath();
   };
-  const colorFor = (i) => (i % 3 === 1 ? fill : SCRAP_PAPER);
+  const centroid = (pts) => {
+    let x = 0;
+    let y = 0;
+    for (const p of pts) {
+      x += p[0];
+      y += p[1];
+    }
+    return [x / pts.length, y / pts.length];
+  };
 
-  // 1. Torn corner pieces (3): the corner stays, torn off along a jagged line.
-  [startC[0], startC[1], endC[endC.length - 1]].forEach((p, i) => {
-    if (!p) return;
-    const dx = Math.sign(centre[0] - p[0]) || 1;
-    const dy = Math.sign(centre[1] - p[1]) || 1;
-    const l1 = G * rr(1.1, 1.8);
-    const l2 = G * rr(0.9, 1.5);
-    scrap(() => {
-      const pts = [p, [p[0] + dx * l1, p[1]]];
-      const steps = 4;
-      for (let k = 1; k < steps; k++) {
-        const t = k / steps;
-        pts.push([p[0] + dx * l1 * (1 - t) + rr(0, G * 0.25) * dx, p[1] + dy * l2 * t + rr(0, G * 0.25) * dy]);
+  // Feathered fringe: short, fine, lighter fibres poking out of a torn edge.
+  function fringe(pts, cx, cy, len) {
+    g.save();
+    g.lineCap = 'round';
+    g.lineWidth = px * 0.9;
+    for (const [x, y, nx, ny] of pts) {
+      if (rand() < 0.4) continue;
+      const out = (x - cx) * nx + (y - cy) * ny >= 0 ? 1 : -1;
+      const l = len * rr(0.25, 1);
+      const t = rr(-0.7, 0.7);
+      const fx = nx * out * Math.cos(t) - ny * out * Math.sin(t);
+      const fy = nx * out * Math.sin(t) + ny * out * Math.cos(t);
+      g.strokeStyle = rgba(FIBRE, rr(0.3, 0.75));
+      g.beginPath();
+      g.moveTo(x - fx * l * 0.3, y - fy * l * 0.3);
+      g.quadraticCurveTo(x + fx * l * 0.5 + rr(-1, 1) * l * 0.2, y + fy * l * 0.5 + rr(-1, 1) * l * 0.2, x + fx * l, y + fy * l);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  // One piece of paper: a thin contact shadow, the grained fill, then (inside it)
+  // any thin spots, a lighter torn rim and a run of the sticker's colour; then fibres.
+  function piece(pts, { tone = 0, pink = 0, thin = 0, fibre = G * 0.07, inside } = {}) {
+    const [cx, cy] = centroid(pts);
+    g.save();
+    g.filter = `blur(${Math.max(px, G * 0.022)}px)`;
+    g.fillStyle = 'rgba(0,0,0,0.34)';
+    g.translate(G * 0.022, G * 0.032);
+    trace(pts);
+    g.fill();
+    g.restore();
+
+    g.fillStyle = tones[tone % tones.length];
+    trace(pts);
+    g.fill();
+
+    g.save();
+    trace(pts);
+    g.clip();
+    // Mottling: paper never lies quite evenly.
+    g.filter = `blur(${G * 0.12}px)`;
+    for (let i = 0; i < 5; i++) {
+      g.fillStyle = rand() < 0.5 ? 'rgba(70,60,48,0.06)' : 'rgba(255,250,240,0.04)';
+      g.beginPath();
+      g.arc(cx + rr(-1, 1) * G * 0.6, cy + rr(-1, 1) * G * 0.4, G * rr(0.15, 0.4), 0, Math.PI * 2);
+      g.fill();
+    }
+    // Thin spots: the paper split in its thickness, and the blue shows through.
+    if (thin) {
+      g.globalCompositeOperation = 'destination-out';
+      g.filter = `blur(${G * 0.05}px)`;
+      for (let i = 0; i < thin; i++) {
+        const sx = cx + rr(-1, 1) * G * 0.9;
+        const sy = cy + rr(-1, 1) * G * 0.5;
+        const r = G * rr(0.2, 0.45);
+        g.fillStyle = `rgba(0,0,0,${rr(0.35, 0.6)})`;
+        trace(torn(Array.from({ length: 7 }, (_, k) => {
+          const an = (k / 7) * Math.PI * 2;
+          return [sx + Math.cos(an) * r * rr(0.6, 1), sy + Math.sin(an) * r * rr(0.4, 0.8)];
+        }), r * 0.12, r * 0.25));
+        g.fill();
       }
-      pts.push([p[0], p[1] + dy * l2]);
-      jagged(pts, G * 0.05);
-    }, colorFor(i));
+      g.globalCompositeOperation = 'source-over';
+    }
+    g.filter = 'none';
+    // Torn rim: exposed fibres read a little lighter than the face.
+    g.strokeStyle = rgba(FIBRE, 0.5);
+    g.lineWidth = px * 2;
+    trace(pts);
+    g.stroke();
+    if (pink) {
+      // A run of the edge still carries a sliver of the sticker's printed face.
+      const n = pts.length;
+      const from = Math.floor(rr(0, n));
+      g.strokeStyle = fill;
+      g.lineWidth = G * 0.11;
+      g.lineJoin = 'round';
+      g.beginPath();
+      for (let k = 0; k < Math.floor(n * pink); k++) {
+        const [x, y] = pts[(from + k) % n];
+        if (k) g.lineTo(x, y);
+        else g.moveTo(x, y);
+      }
+      g.stroke();
+    }
+    if (inside) inside();
+    g.restore();
+    fringe(pts, cx, cy, fibre);
+  }
+
+  // --- 1. larger torn patches of thin paper (4), mostly where the tear started ---
+  [cellIn(0, 0.25), cellIn(0.15, 0.4), cellIn(0.45, 0.65), cellIn(0.8, 1)].forEach(([x0, y0], i) => {
+    const x = clampX(x0);
+    const y = clampY(y0);
+    const rx = G * rr(1.7, 2.6);
+    const ry = rx * rr(0.5, 0.8);
+    const rot = rr(0, Math.PI);
+    const n = 11;
+    const poly = Array.from({ length: n }, (_, k) => {
+      const an = (k / n) * Math.PI * 2;
+      const r = rr(0.55, 1);
+      const lx = Math.cos(an) * rx * r;
+      const ly = Math.sin(an) * ry * r;
+      return [x + lx * Math.cos(rot) - ly * Math.sin(rot), y + lx * Math.sin(rot) + ly * Math.cos(rot)];
+    });
+    piece(torn(poly, G * 0.09), { tone: i, pink: i === 0 ? 0.3 : 0, thin: 2 + (i % 3), fibre: G * 0.09 });
   });
 
-  // 2. Slivers along the cut (5): thin strips lying along the edge, half over it.
-  for (let i = 0; i < 5; i++) {
-    const [x, y, dir] = pick(i < 3 ? nearStart : nearEnd);
-    const len = G * rr(0.9, 1.9);
-    const th = G * rr(0.13, 0.28);
-    const ang = (dir === 'h' ? 0 : Math.PI / 2) + rr(-0.25, 0.25);
-    const ox = x + rr(-0.3, 0.3) * G;
-    const oy = y + rr(-0.3, 0.3) * G;
-    scrap(() => {
-      const ca = Math.cos(ang);
-      const sa = Math.sin(ang);
-      const pts = [];
-      const n = 6;
-      for (let k = 0; k <= n; k++) {
-        const t = (k / n - 0.5) * len;
-        pts.push([ox + ca * t - sa * th * rr(0.2, 1), oy + sa * t + ca * th * rr(0.2, 1)]);
-      }
-      for (let k = n; k >= 0; k--) {
-        const t = (k / n - 0.5) * len;
-        pts.push([ox + ca * t + sa * th * rr(0.1, 0.6), oy + sa * t - ca * th * rr(0.1, 0.6)]);
-      }
-      jagged(pts, th * 0.15);
-    }, colorFor(i + 1));
-  }
-
-  // 3. Curled bits (3): small torn flakes with a lifted, lighter edge.
-  for (let i = 0; i < 3; i++) {
-    const [x, y] = pick(i < 2 ? nearStart : nearEnd);
-    const r = G * rr(0.32, 0.55);
-    const ox = x + rr(-0.5, 0.5) * G;
-    const oy = y + rr(-0.5, 0.5) * G;
-    scrap(() => {
-      const pts = [];
-      const n = 7;
-      const rot = rr(0, Math.PI * 2);
-      for (let k = 0; k < n; k++) {
-        const ang = rot + (k / n) * Math.PI * 2;
-        const rad = r * rr(0.5, 1.1);
-        pts.push([ox + Math.cos(ang) * rad, oy + Math.sin(ang) * rad * 0.7]);
-      }
-      jagged(pts, r * 0.08);
-    }, colorFor(i), 1);
-  }
-
-  // 4. Rolled crumbs (3): tiny rolled-up balls of glue and paper.
-  for (let i = 0; i < 3; i++) {
-    const [x, y] = pick(i < 2 ? nearStart : nearEnd);
-    const r = G * rr(0.11, 0.18);
-    const ox = x + rr(-0.6, 0.6) * G;
-    const oy = y + rr(-0.6, 0.6) * G;
-    scrap(() => {
+  // --- 2. long, thin torn strips (10), along and across the pull; 3 curl up ---
+  for (let i = 0; i < 10; i++) {
+    const [x0, y0] = cellIn(i < 6 ? 0 : 0.4, i < 6 ? 0.6 : 1);
+    const x = clampX(x0);
+    const y = clampY(y0);
+    const L = G * rr(2.0, 4.6);
+    const w = L / rr(3, 8);
+    const ang = (i % 2 ? pull : pull + Math.PI / 2) + rr(-0.35, 0.35);
+    const ca = Math.cos(ang);
+    const sa = Math.sin(ang);
+    const at = (u, v) => [x + ca * u - sa * v, y + sa * u + ca * v];
+    const m = 5;
+    const top = [];
+    const bot = [];
+    for (let k = 0; k <= m; k++) {
+      const u = (k / m - 0.5) * L;
+      top.push([...at(u, -w * 0.5 * rr(0.6, 1.1)), w * 0.1]);
+      bot.push([...at(u, w * 0.5 * rr(0.6, 1.1)), w * 0.1]);
+    }
+    top[m][2] = w * 0.35; // the ends tore across: rougher than the long sides
+    bot[0][2] = w * 0.35;
+    const pts = torn([...top, ...bot.reverse()], w * 0.1, Math.min(G * 0.045, w * 0.3));
+    const curl = i === 1 || i === 4 || i === 8;
+    if (curl) {
+      // The lifted end throws a thin soft shadow a little further out.
+      const [ex, ey] = at(L * 0.42, 0);
+      g.save();
+      g.filter = `blur(${G * 0.05}px)`;
+      g.fillStyle = 'rgba(0,0,0,0.3)';
       g.beginPath();
-      g.ellipse(ox, oy, r * 1.4, r, rr(0, Math.PI), 0, Math.PI * 2);
-    }, colorFor(i + 2), 0.6);
+      g.ellipse(ex + G * 0.07, ey + G * 0.09, L * 0.14, w * 0.6, ang, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+    piece(pts, {
+      tone: i + 1,
+      pink: i === 3 || i === 7 ? 0.25 : 0,
+      fibre: G * 0.06,
+      inside: curl
+        ? () => {
+            // Lit, lifted end: a gradient to a lighter edge, with a faint crease.
+            const [ax, ay] = at(L * 0.2, 0);
+            const [bx, by] = at(L * 0.5, 0);
+            const gr = g.createLinearGradient(ax, ay, bx, by);
+            gr.addColorStop(0, rgba(HIGHLIGHT, 0));
+            gr.addColorStop(1, rgba(HIGHLIGHT, 0.7));
+            g.fillStyle = gr;
+            g.fillRect(x - L, y - L, L * 2, L * 2);
+            const [c0x, c0y] = at(L * 0.22, -w);
+            const [c1x, c1y] = at(L * 0.22, w);
+            g.strokeStyle = 'rgba(40,34,26,0.16)';
+            g.lineWidth = px * 1.5;
+            g.beginPath();
+            g.moveTo(c0x, c0y);
+            g.lineTo(c1x, c1y);
+            g.stroke();
+          }
+        : undefined,
+    });
+  }
+
+  // --- 3. crumbs and rolled pills, clustered at the corners and along the cut ---
+  const spots = [corners[0], corners[1], corners[corners.length - 1], corners[corners.length - 2]];
+  for (let i = 0; i < 4; i++) spots.push(edges[Math.floor(rand() * edges.length)]);
+  for (const [sx, sy] of spots) {
+    const count = 3 + Math.floor(rand() * 4);
+    for (let k = 0; k < count; k++) {
+      const x = clampX(sx + rr(-1, 1) * G * 0.35);
+      const y = clampY(sy + rr(-1, 1) * G * 0.35);
+      const rx = G * rr(0.035, 0.1);
+      const ry = rx * rr(0.5, 0.85);
+      const rot = rr(0, Math.PI);
+      g.save();
+      g.filter = `blur(${Math.max(px * 0.7, rx * 0.35)}px)`;
+      g.fillStyle = 'rgba(0,0,0,0.38)';
+      g.beginPath();
+      g.ellipse(x + rx * 0.35, y + rx * 0.45, rx, ry, rot, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+      // Rolled: lit on the side toward the key light (up and left), darker beneath.
+      const gr = g.createRadialGradient(x - rx * 0.35, y - ry * 0.4, 0, x, y, rx * 1.1);
+      gr.addColorStop(0, rgba(FIBRE, 1));
+      gr.addColorStop(0.6, PAPER_TONES[k % PAPER_TONES.length]);
+      gr.addColorStop(1, '#8f897e');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, rot, 0, Math.PI * 2);
+      g.fill();
+    }
+    // A couple of stray fibres in each cluster.
+    g.lineCap = 'round';
+    g.lineWidth = px * 0.9;
+    for (let k = 0; k < 3; k++) {
+      const x = sx + rr(-1, 1) * G * 0.4;
+      const y = sy + rr(-1, 1) * G * 0.4;
+      const an = rr(0, Math.PI * 2);
+      const l = G * rr(0.1, 0.25);
+      g.strokeStyle = rgba(FIBRE, rr(0.4, 0.7));
+      g.beginPath();
+      g.moveTo(x, y);
+      g.quadraticCurveTo(x + Math.cos(an + 0.6) * l * 0.6, y + Math.sin(an + 0.6) * l * 0.6, x + Math.cos(an) * l, y + Math.sin(an) * l);
+      g.stroke();
+    }
   }
 
   g.filter = 'none';
