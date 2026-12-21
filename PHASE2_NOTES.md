@@ -224,3 +224,24 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - Close requests mid-entry wait for the landing, then run (tested).
   - Focus handling.
   - Reduced motion: the sheet still cuts in instantly (tested).
+
+## R5: final checks
+
+Checked against the production build (`npm run build` + `vite preview`), at 1440×900 and 1920×1080.
+
+- **Front view:** click me, creative technologist, interactive, product and graphic designer. No overlaps with each other or the signs (the dev `__collisions()` check returns none at both sizes).
+- **Top view:** projects, about, back, the roles, and the residue where click me was. The focus ring follows the die-cut.
+- **Colour rules, checked in screenshots of both views:**
+  - 8 stickers, 8 different colours.
+  - Clickable stickers (hot pink, lime, off-white, yellow) share none with the decorative ones (orange, lilac, teal-mint, tomato).
+  - No blue.
+  - The dev palette check (`src/stickers/palette.js`) logs nothing.
+- **Round trip:** click me → top view → projects → sheet arcs in and unfolds → Escape → crumple exits right. Focus goes back to "Projects".
+- **Reduced motion:** the view cuts, the sheet appears instantly, focus lands on "close", and Escape closes it with focus restored.
+- **Console:** no errors or warnings in any run.
+- **Build:** clean. The only output is Vite's existing chunk-size notice for the three.js bundle, which was there before this round.
+
+### Not done / open
+- Code-splitting three.js to silence the chunk-size notice is out of scope here.
+- Section text is still placeholder copy.
+- Desktop only, as specified. Mobile layouts were not checked.
