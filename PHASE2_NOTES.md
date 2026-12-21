@@ -190,3 +190,19 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - "graphic designer": bottom centre, between the two front stickers.
 - **Collisions:** checked with `window.__collisions()` (dev only). It compares the screen rectangles of every visible sticker's die-cut, plus each sign mesh's box in the front view, with an 8 px margin. It reports nothing in either view at 1440×900 or 1920×1080.
   - A first version used one box round the whole rig. That flagged stickers that were visibly clear, because the box covers the empty mat beside the one-liner. It now checks each mesh.
+
+## R3: heavier peel residue
+
+**Done.** It's all in `drawResidue` in `src/stickers/generator.js`.
+
+- **Adhesive ghost:**
+  - A faint film over the whole die-cut, thickened by about 90 small irregular blotches.
+  - About 26 streaky gaps where the glue came away, running roughly along the pull. An earlier pass used round soft patches, which read as bubbles, so they were replaced.
+  - A broken, uneven glue line along the cut, with about a fifth of the edge left clean.
+- **Scraps (14):** 3 torn corner pieces, 5 slivers lying along and over the cut, 3 curled flakes with a lighter lifted edge, and 3 rolled crumbs.
+  - They cluster at the outline corners and edges where the peel began (near right) and ended (far left).
+  - Each scrap takes its own spot, so none hide each other.
+  - Paper white and pink, matte, each drawn over its own tiny blurred contact shadow, so they look stuck down.
+- **Fixed seed:** a seeded generator (mulberry32, `RESIDUE_SEED`). The residue is one layer, drawn once, so every peel leaves exactly the same marks and they never pile up.
+- **Re-sticking:** once peeled, the residue stays at full strength. When "click me" sticks itself back down, it covers the middle, and the outline, slivers and corner bits stay visible round the edge.
+- **Brightness:** the layer is unlit (basic material), and full paper white crossed the LED bloom threshold and glowed. Paper-white scraps are drawn at `#bcb8b0` (~0.5 linear), the same cap as the stickers. Pink is the sticker's own fill.

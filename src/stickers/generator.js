@@ -351,53 +351,227 @@ function drawShadow(a) {
   return { canvas: c, scaleX: c.width / (a.W * s), scaleY: c.height / (a.H * s) };
 }
 
+/** Small seeded random generator (mulberry32): the same seed always gives the same residue. */
+function seeded(seed) {
+  let t = seed >>> 0;
+  return () => {
+    t = (t + 0x6d2b79f5) >>> 0;
+    let r = Math.imul(t ^ (t >>> 15), 1 | t);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const RESIDUE_SEED = 20261221;
+// Paper white, pre-dimmed: this layer is unlit, and full white would cross the LED
+// bloom threshold. Matches the stickers' brightness cap.
+const SCRAP_PAPER = '#bcb8b0'; // ~0.5 linear, under the 0.55 bloom threshold
+
 /**
- * What's left on the mat after peeling: a pale adhesive haze and outline, and a
- * few tiny torn paper scraps along the edge where the peel started.
+ * What's left on the mat after peeling: a patchy, uneven adhesive ghost with
+ * gaps and a broken outline, and 14 torn scraps (corner pieces, slivers along
+ * the cut, curled bits, rolled crumbs) clustered where the peel began and
+ * ended, each with a tiny contact shadow. Fixed seed: identical every peel.
  */
 function drawResidue(a, fill, peelDir) {
-  const s = 0.5;
+  const rand = seeded(RESIDUE_SEED);
+  const rr = (lo, hi) => lo + (hi - lo) * rand();
+  const s = Math.min(0.75, 1400 / Math.max(a.W, a.H));
   const c = canvas(Math.ceil(a.W * s), Math.ceil(a.H * s));
   const g = c.getContext('2d');
   g.scale(s, s);
-  g.fillStyle = 'rgba(255,255,255,0.012)';
-  a.fillCells(g, 0);
-  g.strokeStyle = 'rgba(245,248,255,0.2)';
-  g.lineWidth = Math.max(3, a.G * 0.16);
-  g.lineJoin = 'round';
-  g.beginPath();
-  for (const [ax, ay, bx, by] of a.edges) {
-    g.moveTo(ax, ay);
-    g.lineTo(bx, by);
-  }
-  g.stroke();
+  const G = a.G;
 
-  // Scraps: on the cut edge, nearest the corner the peel started from.
-  // peelDir is in sticker space (x right, y up); canvas y runs down.
-  const score = ([ax, ay, bx, by]) => ((ax + bx) / 2) * peelDir.x - ((ay + by) / 2) * peelDir.y;
-  const ranked = [...a.edges].sort((p, q) => score(q) - score(p));
-  const picks = [ranked[0], ranked[Math.floor(ranked.length * 0.04)], ranked[Math.floor(ranked.length * 0.09)]];
-  picks.forEach((e, i) => {
-    if (!e) return;
-    const cx = (e[0] + e[2]) / 2;
-    const cy = (e[1] + e[3]) / 2;
-    const r = a.G * (0.5 + 0.2 * i);
-    g.fillStyle = i === 1 ? fill : '#f7f3ea';
-    g.globalAlpha = 0.95;
+  // --- adhesive ghost: soft patches inside the cut, with gaps ---
+  g.save();
+  g.beginPath();
+  for (let y = 0; y < a.rows; y++) for (let x = 0; x < a.cols; x++) if (a.on[y * a.cols + x]) g.rect(x * G, y * G, G, G);
+  g.clip();
+  // A faint film over the whole cut...
+  g.fillStyle = 'rgba(236,241,255,0.045)';
+  g.fillRect(0, 0, a.W, a.H);
+  // ...thicker in irregular blotches (torn-looking polygons, not circles)...
+  const blotch = (x, y, r) => {
     g.beginPath();
-    const n = 7;
+    const n = 9;
     for (let k = 0; k < n; k++) {
-      const ang = (k / n) * Math.PI * 2 + i;
-      const rr = r * (0.55 + 0.45 * Math.abs(Math.sin(k * 2.3 + i * 1.7)));
-      const px = cx + Math.cos(ang) * rr;
-      const py = cy + Math.sin(ang) * rr * 0.75;
-      if (k === 0) g.moveTo(px, py);
-      else g.lineTo(px, py);
+      const ang = (k / n) * Math.PI * 2;
+      const rad = r * rr(0.45, 1);
+      g.lineTo(x + Math.cos(ang) * rad, y + Math.sin(ang) * rad * rr(0.5, 0.9));
     }
     g.closePath();
+  };
+  g.filter = `blur(${G * 0.08}px)`;
+  for (let i = 0; i < 90; i++) {
+    g.fillStyle = `rgba(236,241,255,${rr(0.02, 0.06)})`;
+    blotch(rr(0, a.W), rr(0, a.H), G * rr(0.25, 0.9));
     g.fill();
+  }
+  // ...and streaky gaps where the glue came away with the sticker.
+  g.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i < 26; i++) {
+    g.save();
+    g.translate(rr(0, a.W), rr(0, a.H));
+    g.rotate(rr(-0.5, 0.5) + (peelDir.y > 0 ? 0.5 : -0.5)); // roughly along the pull
+    g.scale(rr(1.5, 3), 1);
+    g.fillStyle = `rgba(0,0,0,${rr(0.6, 1)})`;
+    blotch(0, 0, G * rr(0.25, 0.7));
+    g.fill();
+    g.restore();
+  }
+  g.restore();
+  g.filter = 'none';
+
+  // Broken outline along the cut: glue squeezed out at the edge, in uneven runs.
+  g.lineCap = 'round';
+  for (const [ax, ay, bx, by] of a.edges) {
+    if (rand() < 0.22) continue; // gap
+    g.strokeStyle = `rgba(242,246,255,${rr(0.12, 0.32)})`;
+    g.lineWidth = G * rr(0.08, 0.22);
+    const t0 = rr(0, 0.25);
+    const t1 = rr(0.7, 1);
+    g.beginPath();
+    g.moveTo(ax + (bx - ax) * t0, ay + (by - ay) * t0);
+    g.lineTo(ax + (bx - ax) * t1, ay + (by - ay) * t1);
+    g.stroke();
+  }
+
+  // --- where the peel began and ended: outline corners ranked along peelDir ---
+  // peelDir is in sticker space (x right, y up); canvas y runs down.
+  const along = ([x, y]) => x * peelDir.x - y * peelDir.y;
+  const corners = traceOutline(a.on, a.cols, a.rows).map(([x, y]) => [x * G, y * G]);
+  const byPeel = [...corners].sort((p, q) => along(q) - along(p));
+  const startC = byPeel.slice(0, 3);
+  const endC = byPeel.slice(-3);
+  const centre = [a.W / 2, a.H / 2];
+  const edgeMid = (e) => [(e[0] + e[2]) / 2, (e[1] + e[3]) / 2, e[0] === e[2] ? 'v' : 'h'];
+  const edgesBy = [...a.edges].map(edgeMid).sort((p, q) => along(q) - along(p));
+  const nearStart = edgesBy.slice(0, Math.max(4, Math.floor(edgesBy.length * 0.18)));
+  const nearEnd = edgesBy.slice(-Math.max(4, Math.floor(edgesBy.length * 0.12)));
+  // Each scrap takes its own spot: shuffle the candidate edges once, then walk them.
+  const shuffle = (arr) => {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  };
+  shuffle(nearStart);
+  shuffle(nearEnd);
+  let si = 0;
+  let ei = 0;
+  const pick = (arr) => (arr === nearStart ? nearStart[si++ % nearStart.length] : nearEnd[ei++ % nearEnd.length]);
+
+  // Each scrap: draw its shape twice, first as a tiny soft shadow, then the paper.
+  function scrap(path, color, curl = 0) {
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,0.38)';
+    g.filter = `blur(${Math.max(0.6, G * 0.04)}px)`;
+    g.translate(G * 0.05, G * 0.06);
+    path();
+    g.fill();
+    g.restore();
+    g.fillStyle = color;
+    path();
+    g.fill();
+    if (curl) {
+      // Curled bit: a lighter band where it lifts and a darker crease, matte.
+      g.save();
+      path();
+      g.clip();
+      g.strokeStyle = 'rgba(255,255,255,0.35)';
+      g.lineWidth = G * 0.08 * curl;
+      g.stroke();
+      g.restore();
+    }
+  }
+  const jagged = (pts, amp) => {
+    g.beginPath();
+    pts.forEach(([x, y], i) => {
+      const jx = x + rr(-amp, amp);
+      const jy = y + rr(-amp, amp);
+      if (i === 0) g.moveTo(jx, jy);
+      else g.lineTo(jx, jy);
+    });
+    g.closePath();
+  };
+  const colorFor = (i) => (i % 3 === 1 ? fill : SCRAP_PAPER);
+
+  // 1. Torn corner pieces (3): the corner stays, torn off along a jagged line.
+  [startC[0], startC[1], endC[endC.length - 1]].forEach((p, i) => {
+    if (!p) return;
+    const dx = Math.sign(centre[0] - p[0]) || 1;
+    const dy = Math.sign(centre[1] - p[1]) || 1;
+    const l1 = G * rr(1.1, 1.8);
+    const l2 = G * rr(0.9, 1.5);
+    scrap(() => {
+      const pts = [p, [p[0] + dx * l1, p[1]]];
+      const steps = 4;
+      for (let k = 1; k < steps; k++) {
+        const t = k / steps;
+        pts.push([p[0] + dx * l1 * (1 - t) + rr(0, G * 0.25) * dx, p[1] + dy * l2 * t + rr(0, G * 0.25) * dy]);
+      }
+      pts.push([p[0], p[1] + dy * l2]);
+      jagged(pts, G * 0.05);
+    }, colorFor(i));
   });
-  g.globalAlpha = 1;
+
+  // 2. Slivers along the cut (5): thin strips lying along the edge, half over it.
+  for (let i = 0; i < 5; i++) {
+    const [x, y, dir] = pick(i < 3 ? nearStart : nearEnd);
+    const len = G * rr(0.9, 1.9);
+    const th = G * rr(0.13, 0.28);
+    const ang = (dir === 'h' ? 0 : Math.PI / 2) + rr(-0.25, 0.25);
+    const ox = x + rr(-0.3, 0.3) * G;
+    const oy = y + rr(-0.3, 0.3) * G;
+    scrap(() => {
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const pts = [];
+      const n = 6;
+      for (let k = 0; k <= n; k++) {
+        const t = (k / n - 0.5) * len;
+        pts.push([ox + ca * t - sa * th * rr(0.2, 1), oy + sa * t + ca * th * rr(0.2, 1)]);
+      }
+      for (let k = n; k >= 0; k--) {
+        const t = (k / n - 0.5) * len;
+        pts.push([ox + ca * t + sa * th * rr(0.1, 0.6), oy + sa * t - ca * th * rr(0.1, 0.6)]);
+      }
+      jagged(pts, th * 0.15);
+    }, colorFor(i + 1));
+  }
+
+  // 3. Curled bits (3): small torn flakes with a lifted, lighter edge.
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = pick(i < 2 ? nearStart : nearEnd);
+    const r = G * rr(0.32, 0.55);
+    const ox = x + rr(-0.5, 0.5) * G;
+    const oy = y + rr(-0.5, 0.5) * G;
+    scrap(() => {
+      const pts = [];
+      const n = 7;
+      const rot = rr(0, Math.PI * 2);
+      for (let k = 0; k < n; k++) {
+        const ang = rot + (k / n) * Math.PI * 2;
+        const rad = r * rr(0.5, 1.1);
+        pts.push([ox + Math.cos(ang) * rad, oy + Math.sin(ang) * rad * 0.7]);
+      }
+      jagged(pts, r * 0.08);
+    }, colorFor(i), 1);
+  }
+
+  // 4. Rolled crumbs (3): tiny rolled-up balls of glue and paper.
+  for (let i = 0; i < 3; i++) {
+    const [x, y] = pick(i < 2 ? nearStart : nearEnd);
+    const r = G * rr(0.11, 0.18);
+    const ox = x + rr(-0.6, 0.6) * G;
+    const oy = y + rr(-0.6, 0.6) * G;
+    scrap(() => {
+      g.beginPath();
+      g.ellipse(ox, oy, r * 1.4, r, rr(0, Math.PI), 0, Math.PI * 2);
+    }, colorFor(i + 2), 0.6);
+  }
+
+  g.filter = 'none';
   return c;
 }
 
