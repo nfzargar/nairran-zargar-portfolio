@@ -57,7 +57,7 @@ export const CLICK_STICKER = { text: 'click me', color: 'hotPink', size: 0.03, f
 export const TOP_STICKERS = {
   projects: { text: 'projects', color: 'lime', size: 0.0368, top: { u: -0.2, v: -0.12, yaw: -0.05 } },
   about: { text: 'about', color: 'offWhite', size: 0.0353, top: { u: 0.3, v: -0.04, yaw: 0.07 } },
-  back: { text: 'back', color: 'yellow', size: 0.015, top: { u: -0.8, v: -0.72, yaw: 0.06 } },
+  back: { text: 'back', color: 'yellow', size: 0.027, top: { u: -0.8, v: -0.72, yaw: 0.06 } },
 };
 
 // Decorative role stickers: not clickable, read out from a visually hidden

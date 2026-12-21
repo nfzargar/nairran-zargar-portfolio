@@ -257,3 +257,13 @@ Checked against the production build (`npm run build` + `vite preview`), at 1440
 - **Unchanged:** each keeps its own size, colour and small tilt.
 - **Overlaps:** none with each other or the signs, at 1440×900 or 1920×1080 (`__collisions()` returns none in both views). No offsets needed adjusting.
 - **Top view:** the role stickers are physically on the mat, and the top view looks down at the same mat. So these two appear in their swapped places there too, with no overlaps. Nothing else in the top view changed.
+
+## Stage 2: back sticker
+
+**Done.** "back" went from size 0.015 to 0.027, 1.8× larger.
+
+- **Placement:** unchanged, top-left (u -0.8, v -0.72). It stays clear of the ruler.
+- **Size:** still smaller than "projects" (0.0368) and "about" (0.0353).
+- **Hit area:** the clickable area and focus ring follow its die-cut, so the tap target grew with it.
+- **Overlaps:** none at 1440×900 or 1920×1080.
+- **Size rule:** the earlier rule that no two decorative stickers share a size isn't affected. "back" is clickable, and its 0.027 matching "graphic designer" is allowed.
