@@ -163,7 +163,41 @@ export function createScene(container, { name, oneLiner }) {
     width = landscape ? Math.max(width, needed / mat.ratio) : Math.max(width, needed * mat.ratio);
     mat.setLayout({ width, longAxis: landscape ? 'x' : 'z', centerZ: farZ + (landscape ? width * mat.ratio : width / mat.ratio) / 2 });
     pivot.position.y = mat.topY; // the rig stands on the mat
+    cam.setTopFrame(mat.rect);
   }
+
+  // Desk point under a screen position in the resting front view (NDC, -1..1, y up).
+  // Used to place things on the mat where they'll show up on the first screen.
+  const matTopPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  function frontGroundAt(x, y) {
+    matTopPlane.constant = -mat.topY;
+    return cast(x, y, matTopPlane);
+  }
+
+  // --- sign fade (for the top view): opacity 0..1 and a slight backward tilt ---
+  let signsFade = 1;
+  function setSignsFade(f, tilt = 0) {
+    signsFade = f;
+    pivot.rotation.x = -tilt;
+    pivot.visible = f > 0.002;
+    ledUniforms.uFade.value = f;
+    glowMat.opacity = 0.03 * f;
+    key.shadow.intensity = f;
+    const fading = f < 0.999;
+    pivot.traverse((o) => {
+      if (!o.material) return;
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+        if (m === glowMat) continue;
+        m.transparent = fading;
+        if (!m.isShaderMaterial) m.opacity = f;
+      }
+    });
+  }
+
+  // --- hooks for the sticker layer ---
+  const frameHooks = new Set();
+  const layoutHooks = new Set();
+  const afterHooks = new Set();
 
   // --- materials shared by signs and rig ---
   const materials = {
@@ -272,10 +306,23 @@ export function createScene(container, { name, oneLiner }) {
     buildSigns();
     cam.resize(w / h);
     layoutMat();
+    if (signsFade < 1) setSignsFade(signsFade, -pivot.rotation.x); // rebuilt signs pick up the fade
+    layoutHooks.forEach((fn) => fn());
     // Fade the desk into the sage background toward the horizon; the mat stays clear.
-    const d = cam.distance;
-    scene.fog.near = d * 1.4;
-    scene.fog.far = d * 5;
+    fogBase = cam.distance;
+    applyFog();
+  }
+  // The fog is for the front view's horizon. Looking down there is no horizon, so
+  // it's pushed away as the camera tips over (the front view keeps it as it was).
+  let fogBase = 1;
+  let fogAway = 1;
+  const lookDir = new THREE.Vector3();
+  function applyFog() {
+    cam.camera.getWorldDirection(lookDir);
+    const down = THREE.MathUtils.smoothstep(-lookDir.y, 0.55, 0.9); // front view is ~0.42
+    fogAway = 1 + 60 * down;
+    scene.fog.near = fogBase * 1.4 * fogAway;
+    scene.fog.far = fogBase * 5 * fogAway;
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -326,7 +373,10 @@ export function createScene(container, { name, oneLiner }) {
     raycaster.setFromCamera(ndc, cam.camera);
     setSunFromRay(raycaster.ray.direction, cam.camera);
 
+    applyFog();
+    frameHooks.forEach((fn) => fn(dt, now));
     r.render(scene, cam.camera);
+    afterHooks.forEach((fn) => fn(r.renderer));
   }
   function start() {
     if (running) return;
@@ -343,7 +393,52 @@ export function createScene(container, { name, oneLiner }) {
 
   return {
     setView: cam.setView,
+    get view() {
+      return cam.view;
+    },
+    scene,
+    camera: cam.camera,
+    container,
+    reducedMotion: reduced,
+    maxAnisotropy: r.renderer.capabilities.getMaxAnisotropy(),
+    /** World direction toward the key light (shared, updated with the layout). */
+    lightDir: ledUniforms.uLightDir.value,
+    get matTopY() {
+      return mat.topY;
+    },
+    get matRect() {
+      return mat.rect;
+    },
+    frontGroundAt,
+    setSignsFade,
+    /** World bounds of each mesh of the signs and their rig (none while they're hidden). */
+    signsBoxes() {
+      const boxes = [];
+      if (!pivot.visible || !signs) return boxes;
+      signs.rig.group.traverse((o) => {
+        if (o.isMesh || o.isInstancedMesh) boxes.push(new THREE.Box3().setFromObject(o));
+      });
+      return boxes;
+    },
+    /** Run fn(dt, now) every frame, after the camera moves and before rendering. */
+    onFrame(fn) {
+      frameHooks.add(fn);
+      return () => frameHooks.delete(fn);
+    },
+    /** Run fn(renderer) after the scene is drawn, to draw overlays on top. */
+    onAfterRender(fn) {
+      afterHooks.add(fn);
+      return () => afterHooks.delete(fn);
+    },
+    /** Run fn() after every layout (resize, reduced-motion change). */
+    onLayout(fn) {
+      layoutHooks.add(fn);
+      return () => layoutHooks.delete(fn);
+    },
     dispose() {
+      frameHooks.clear();
+      layoutHooks.clear();
+      afterHooks.clear();
       stop();
       ro.disconnect();
       window.removeEventListener('pointermove', onPointer);

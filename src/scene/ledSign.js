@@ -14,6 +14,7 @@ import { glare } from './glare.js';
 /** Shared by every sign. index.js points uLightDir at the key light. */
 export const ledUniforms = {
   uLightDir: { value: new THREE.Vector3(-0.4, 0.8, 0.45).normalize() },
+  uFade: { value: 1 }, // 1 = fully shown; the scene fades the signs out for the top view
 };
 
 const FACE_VERT = /* glsl */ `
@@ -40,6 +41,7 @@ const FACE_FRAG = /* glsl */ `
   uniform vec3 uOff;          // unlit dome red
   uniform vec3 uMask;         // mask plate
   uniform float uIntensity;   // lit brightness
+  uniform float uFade;        // sign opacity (top view fade)
   uniform float uGlow;        // tight halo strength
   uniform float uSeed;        // per-sign random seed
   uniform vec3 uLightDir;     // world direction toward the key light
@@ -139,7 +141,7 @@ const FACE_FRAG = /* glsl */ `
     float gNH = max(dot(N, normalize(gL + V)), 0.0);
     col += vec3(0.92, 0.94, 0.97) * (pow(gNH, 2500.0) * 0.5 + pow(gNH, 200.0) * 0.05 + pow(gNH, 25.0) * 0.015) * uSunIntensity;
 
-    gl_FragColor = vec4(col, 1.0);
+    gl_FragColor = vec4(col, uFade);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -387,6 +389,7 @@ export function createLedSign({
       uGlow: { value: 0.5 },
       uSeed: { value: Math.random() * 100 },
       uLightDir: ledUniforms.uLightDir,
+      uFade: ledUniforms.uFade,
       uSunDir: { value: glare.dirWorld },
       uSunIntensity: glare.intensity,
     },

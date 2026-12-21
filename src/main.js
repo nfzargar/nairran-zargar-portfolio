@@ -1,5 +1,6 @@
 import './styles.css';
 import { createScene } from './scene/index.js';
+import { createExperience } from './experience.js';
 
 // TODO(nairran): decide on the full name "NAIRRAN FAROOQ ZARGAR".
 // On narrow screens the name sign splits onto two lines.
@@ -12,16 +13,19 @@ document.querySelector('#name-text').textContent = titleCase(NAME);
 document.querySelector('#line-text').textContent = ONE_LINER;
 
 let scene = null;
+let experience = null;
 try {
   scene = createScene(document.querySelector('#stage'), { name: NAME, oneLiner: ONE_LINER });
+  createExperience(scene).then((e) => (experience = e));
 } catch (err) {
   // No WebGL: show the name and one-liner as plain text instead.
   console.error(err);
   document.documentElement.classList.add('no-webgl');
 }
 
-/** Phase 2 entry point: move the camera to 'front' or 'top'. */
+/** Move to 'front' or 'top' (with the stickers and signs in step). */
 export function setView(view, options) {
+  if (experience) return experience.setView(view, options);
   return scene ? scene.setView(view, options) : Promise.resolve();
 }
 
@@ -32,7 +36,10 @@ document.querySelector('.skip-link').addEventListener('click', (e) => {
 });
 
 if (import.meta.hot) {
-  import.meta.hot.dispose(() => scene?.dispose());
+  import.meta.hot.dispose(() => {
+    experience?.dispose();
+    scene?.dispose();
+  });
 }
 
 function titleCase(s) {
