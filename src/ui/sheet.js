@@ -1,19 +1,21 @@
 // Paper sheet: a real HTML dialog laid over the mat.
 //
-// Opening: the sheet arrives folded in half, tossed in from the edge of the
-// screen; it lands with a shadow and unfolds flat (the left half is a 3D flap,
-// a hidden copy of the content, that swings over). Closing: the HTML is swapped
-// for a WebGL copy that crumples into a paper ball and is tossed off screen
-// (see overlay.js). The mat behind dims while it's open; Escape, the close
+// Opening, the mirror of closing: a WebGL paper ball of the sheet (its text
+// wrapped round it) arcs in from off the left edge with a slight spin, lands
+// with a squash and a contact shadow, and unfolds flat (the crumple run
+// backwards) into exactly the HTML sheet's place, which takes over on the last
+// frame. Closing: the HTML is swapped for the same WebGL copy, which crumples
+// into a ball and is tossed off the right edge (see overlay.js). The mat behind dims while it's open; Escape, the close
 // button and clicking the dimmed mat all close it. Focus moves into the sheet
 // and back to whatever opened it, and the page behind is inert meanwhile.
 //
-// Reduced motion: no toss, unfold or crumple; the sheet just appears and goes.
+// Reduced motion: no arc, unfold or crumple; the sheet just appears and goes.
 
 import { SECTIONS } from '../sections.js';
 
-const TOSS_MS = 480;
-const UNFOLD_MS = 700;
+const ARC_MS = 400; // entry: the ball's flight in from the left...
+const UNFOLD_MS = 600; // ...then it opens out flat (under 1.1 s in all)
+const SQUASH_MS = 140; // landing squash, at the start of the unfold
 const DIM_MS = 320;
 const CRUMPLE_MS = 520;
 const THROW_MS = 520;
@@ -42,7 +44,6 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
   let state = 'closed'; // closed | opening | open | closing
   let opener = null;
   let pendingClose = false;
-  let running = [];
 
   function render(name) {
     const sec = SECTIONS[name];
@@ -98,7 +99,7 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
       overlay.setDim(1);
     } else {
       const dimDone = animate(DIM_MS / 1000, (k) => overlay.setDim(k));
-      await tossAndUnfold();
+      await arcInAndUnfold();
       await dimDone;
     }
     state = 'open';
@@ -106,70 +107,33 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
     if (pendingClose) requestClose();
   }
 
-  async function tossAndUnfold() {
-    // Folded: only the right half of the real sheet shows, with the flap (a copy
-    // of the left half, aria-hidden) folded over on top of it.
-    const flap = document.createElement('div');
-    flap.className = 'sheet-flap';
-    flap.setAttribute('aria-hidden', 'true');
-    const front = document.createElement('div');
-    front.className = 'sheet-flap-front';
-    const copy = sheet.cloneNode(true);
-    copy.removeAttribute('role');
-    copy.removeAttribute('aria-modal');
-    copy.removeAttribute('id');
-    copy.querySelectorAll('[id]').forEach((el) => el.removeAttribute('id'));
-    copy.inert = true;
-    copy.style.width = `${sheet.offsetWidth}px`;
-    copy.style.height = `${sheet.offsetHeight}px`;
-    front.append(copy);
-    const back = document.createElement('div');
-    back.className = 'sheet-flap-back';
-    flap.append(front, back);
-    paper.append(flap);
-
-    sheet.style.clipPath = 'inset(0 0 0 50%)';
-    flap.style.transform = 'perspective(1800px) rotateY(180deg)';
-
-    // Toss in from the bottom-right edge of the screen, spinning, high in the air
-    // (big soft shadow), and land (tight shadow).
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const toss = wrap.animate(
-      [
-        {
-          transform: `translate(${vw * 0.55}px, ${vh * 0.75}px) rotate(-38deg) scale(1.12)`,
-          filter: 'drop-shadow(0 46px 38px rgba(0, 0, 0, 0.28))',
-        },
-        {
-          transform: 'translate(0, 0) rotate(-2.5deg) scale(1)',
-          filter: 'drop-shadow(0 5px 7px rgba(0, 0, 0, 0.32))',
-        },
-      ],
-      { duration: TOSS_MS, easing: 'cubic-bezier(0.18, 0.7, 0.3, 1)', fill: 'forwards' }
+  async function arcInAndUnfold() {
+    // Lay the HTML sheet out unseen, paint its WebGL copy from it, and fly that in.
+    wrap.style.visibility = 'hidden';
+    const rect = sheet.getBoundingClientRect();
+    const host = root.getBoundingClientRect();
+    const canvas = paintSheet(sheet, rect);
+    const ball = overlay.uncrumple(
+      canvas,
+      { left: rect.left - host.left, top: rect.top - host.top, width: rect.width, height: rect.height },
+      { shadowBlur: 6, shadowY: 4, shadowAlpha: 0.3 } // the wrap's CSS drop-shadow
     );
-    running = [toss];
-    await toss.finished.catch(() => {});
-
-    // Unfold: the flap swings over, the paper straightens as it settles.
-    const unfold = flap.animate(
-      [{ transform: 'perspective(1800px) rotateY(180deg)' }, { transform: 'perspective(1800px) rotateY(0deg)' }],
-      { duration: UNFOLD_MS, easing: 'cubic-bezier(0.55, 0, 0.25, 1)', fill: 'forwards' }
-    );
-    const settle = wrap.animate(
-      [
-        { transform: 'rotate(-2.5deg)', filter: 'drop-shadow(0 5px 7px rgba(0, 0, 0, 0.32))' },
-        { transform: 'rotate(0deg)', filter: 'drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3))' },
-      ],
-      { duration: UNFOLD_MS, easing: 'ease-in-out', fill: 'forwards' }
-    );
-    running = [unfold, settle];
-    await unfold.finished.catch(() => {});
-    running.forEach((a) => a.cancel());
-    toss.cancel();
-    running = [];
-    flap.remove();
-    sheet.style.clipPath = '';
+    ball.set(0, 1);
+    const arc = ARC_MS / 1000;
+    const total = (ARC_MS + UNFOLD_MS) / 1000;
+    await animate(total, (t) => {
+      const ms = t * total * 1000;
+      const fly = Math.min(1, ms / ARC_MS);
+      const u = Math.max(0, (ms - ARC_MS) / UNFOLD_MS); // 0..1 through the unfold
+      const k = 1 - u * u * (3 - 2 * u); // crumple 1 -> 0, eased
+      const sq = Math.max(0, ms - ARC_MS) < SQUASH_MS ? Math.sin((Math.PI * (ms - ARC_MS)) / SQUASH_MS) : 0;
+      ball.set(1 - (1 - fly) ** 1.4, ms < arc * 1000 ? 1 : k, fly >= 1 ? sq : 0);
+      // Last frame: the flat WebGL sheet and the HTML are identical; show the HTML.
+      if (t >= 1) wrap.style.visibility = '';
+    });
+    // Drop the WebGL copy a frame later, once the HTML has been drawn.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    overlay.clearBall();
   }
 
   // --- close ------------------------------------------------------------
@@ -257,7 +221,6 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
       return state;
     },
     dispose() {
-      running.forEach((a) => a.cancel());
       document.removeEventListener('keydown', onKey);
       backdrop.remove();
       wrap.remove();

@@ -206,3 +206,21 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Fixed seed:** a seeded generator (mulberry32, `RESIDUE_SEED`). The residue is one layer, drawn once, so every peel leaves exactly the same marks and they never pile up.
 - **Re-sticking:** once peeled, the residue stays at full strength. When "click me" sticks itself back down, it covers the middle, and the outline, slivers and corner bits stay visible round the edge.
 - **Brightness:** the layer is unlit (basic material), and full paper white crossed the LED bloom threshold and glowed. Paper-white scraps are drawn at `#bcb8b0` (~0.5 linear), the same cap as the stickers. Pink is the sticker's own fill.
+
+## R4: sheet entry
+
+**Done.** The toss-and-fold CSS flap entry is gone, code and CSS. The sheet now enters as the mirror of its exit.
+
+- **Ball:** the same WebGL copy the exit uses (the sheet painted where the browser laid out its text, on the same crumple shader). The HTML sheet is laid out unseen first, so the copy has its exact text, size and place.
+- **Arc (0.4 s):** from off the left edge, on a parabola (rising, then down), with a slight spin (-2.2 rad over the flight).
+- **Landing:** a 0.14 s squash (14% wider and flatter). A soft round contact shadow follows the ball and gets darker as it comes down.
+- **Unfold (0.6 s):** the crumple shader runs in reverse (crumple progress 1 to 0, eased). The creases fade out on their own as progress reaches 0, and the ball's rotation unwinds to flat at the same time.
+- **Swap:** the sheet-shaped shadow (a texture of the wrap's CSS `drop-shadow(0 4px 6px rgba(0,0,0,.3))`) fades in only as the paper lies nearly flat over it.
+  - On the final frame the flat WebGL sheet and its shadow exactly match the HTML, which is shown in that frame. The WebGL copy is removed two frames later, so the swap doesn't show.
+  - Total 1.0 s. The mat dims in as before (0.32 s, at the same time).
+- **First attempt:** the shadow was the sheet's rectangle squeezed to the ball's size, and it read as a dark box round the ball. It was replaced by the separate round ball shadow described above.
+- **Unchanged:**
+  - The exit code path: only the mesh setup moved into a shared `makeBall` in `src/ui/overlay.js`.
+  - Close requests mid-entry wait for the landing, then run (tested).
+  - Focus handling.
+  - Reduced motion: the sheet still cuts in instantly (tested).

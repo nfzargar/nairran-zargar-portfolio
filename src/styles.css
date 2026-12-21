@@ -259,34 +259,3 @@ body {
   outline: 3px solid var(--mat-blue);
   outline-offset: 3px;
 }
-
-/* Folded flap while the sheet unfolds: the left half, swung over the right. */
-.sheet-flap {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 50%;
-  height: 100%;
-  transform-origin: 100% 50%;
-  transform-style: preserve-3d;
-  pointer-events: none;
-}
-.sheet-flap-front,
-.sheet-flap-back {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  backface-visibility: hidden;
-}
-.sheet-flap-front .sheet {
-  position: absolute;
-  top: 0;
-  left: 0;
-  max-height: none;
-  overflow: hidden;
-}
-/* The flap's underside: plain paper, a little shaded where it bends. */
-.sheet-flap-back {
-  transform: rotateY(180deg);
-  background: linear-gradient(90deg, #e9e3d6, var(--paper) 70%);
-}

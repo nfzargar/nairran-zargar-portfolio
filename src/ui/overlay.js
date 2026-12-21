@@ -140,6 +140,59 @@ export function createOverlay(api) {
   size();
   const offLayout = api.onLayout(size);
 
+  /** The paper: the sheet's texture on a subdivided plane at the sheet's screen rect. */
+  function makeBall(canvas, rect) {
+    clearBall();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = api.maxAnisotropy;
+    const w = rect.width;
+    const h = rect.height;
+    const seg = 64;
+    const geo = new THREE.PlaneGeometry(w, h, seg, Math.round((seg * h) / w));
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: tex },
+        uK: { value: 0 },
+        uSize: { value: new THREE.Vector2(w, h) },
+        uRadius: { value: Math.sqrt(w * h) * 0.2 },
+        uSeed: { value: Math.random() * 10 },
+        uBack: { value: new THREE.Color('#ece6da') },
+        uOpacity: { value: 1 },
+      },
+      vertexShader: crumpleVert,
+      fragmentShader: crumpleFrag,
+      side: THREE.DoubleSide,
+      transparent: true,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 1;
+    // Camera y runs down, so mirror the mesh's y to keep the sheet upright.
+    mesh.scale.set(1, -1, 1);
+    const cx = rect.left + w / 2;
+    const cy = rect.top + h / 2;
+    mesh.position.set(cx, cy, 0);
+    scene.add(mesh);
+    ball = { mesh, geo, mat, tex, shadow: null };
+    return { mesh, mat, cx, cy };
+  }
+  function clearBall() {
+    if (!ball) return;
+    scene.remove(ball.mesh);
+    ball.geo.dispose();
+    ball.mat.dispose();
+    ball.tex.dispose();
+    if (ball.shadow) {
+      scene.remove(ball.shadow);
+      ball.shadow.traverse((o) => {
+        o.geometry.dispose();
+        o.material.map.dispose();
+        o.material.dispose();
+      });
+    }
+    ball = null;
+  }
+
   const offRender = api.onAfterRender((renderer) => {
     if (dimMat.opacity <= 0.001 && !ball) return;
     const auto = renderer.autoClear;
@@ -159,38 +212,7 @@ export function createOverlay(api) {
      * Returns { set(k, toss) } to drive it: k 0..1 crumples, toss 0..1 throws it off.
      */
     crumple(canvas, rect) {
-      this.clearBall();
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = api.maxAnisotropy;
-      const w = rect.width;
-      const h = rect.height;
-      const seg = 64;
-      const geo = new THREE.PlaneGeometry(w, h, seg, Math.round((seg * h) / w));
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          map: { value: tex },
-          uK: { value: 0 },
-          uSize: { value: new THREE.Vector2(w, h) },
-          uRadius: { value: Math.sqrt(w * h) * 0.2 },
-          uSeed: { value: Math.random() * 10 },
-          uBack: { value: new THREE.Color('#ece6da') },
-          uOpacity: { value: 1 },
-        },
-        vertexShader: crumpleVert,
-        fragmentShader: crumpleFrag,
-        side: THREE.DoubleSide,
-        transparent: true,
-      });
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.renderOrder = 1;
-      // Camera y runs down, so mirror the mesh's y to keep the sheet upright.
-      mesh.scale.set(1, -1, 1);
-      const cx = rect.left + w / 2;
-      const cy = rect.top + h / 2;
-      mesh.position.set(cx, cy, 0);
-      scene.add(mesh);
-      ball = { mesh, geo, mat, tex };
+      const { mesh, mat, cx, cy } = makeBall(canvas, rect);
 
       const vw = api.container.clientWidth;
       const vh = api.container.clientHeight;
@@ -209,18 +231,100 @@ export function createOverlay(api) {
         },
       };
     },
-    clearBall() {
-      if (!ball) return;
-      scene.remove(ball.mesh);
-      ball.geo.dispose();
-      ball.mat.dispose();
-      ball.tex.dispose();
-      ball = null;
+    /**
+     * The entry, the exit's mirror: a paper ball of the sheet arcs in from off
+     * the left edge, lands at the sheet's centre with a squash and a contact
+     * shadow, then unfolds flat into exactly the HTML sheet's place and look.
+     * Returns { set(fly, k, squash) }: fly 0..1 is the arc, k the crumple
+     * (1 ball .. 0 flat), squash 0..1 a landing bump.
+     */
+    uncrumple(canvas, rect, { shadowBlur = 6, shadowY = 4, shadowAlpha = 0.3 } = {}) {
+      const { mesh, mat, cx, cy } = makeBall(canvas, rect);
+      const w = rect.width;
+      const h = rect.height;
+      const vh = api.container.clientHeight;
+      const r = mat.uniforms.uRadius.value;
+      const startX = -r * 2.5; // off the left edge...
+      const startY = cy + vh * 0.2; // ...a little low, rising over an arc
+      const spin = -2.2; // radians over the flight: a slight spin
+
+      // Contact shadow: the HTML sheet's drop-shadow as a texture, so it matches on
+      // the last frame; squeezed down to the ball's footprint while it's a ball.
+      const pad = Math.ceil(shadowBlur * 3);
+      const sc = document.createElement('canvas');
+      sc.width = Math.ceil(w + pad * 2);
+      sc.height = Math.ceil(h + pad * 2);
+      const sg = sc.getContext('2d');
+      const off = sc.width + 50;
+      sg.shadowColor = `rgba(0,0,0,${shadowAlpha})`;
+      sg.shadowBlur = shadowBlur;
+      sg.shadowOffsetX = off;
+      sg.fillStyle = '#000';
+      sg.fillRect(pad - off, pad, w, h);
+      const stex = new THREE.CanvasTexture(sc);
+      const smat = new THREE.MeshBasicMaterial({
+        map: stex,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        side: THREE.DoubleSide,
+      });
+      const shadow = new THREE.Mesh(new THREE.PlaneGeometry(sc.width, sc.height), smat);
+      shadow.renderOrder = 0.5; // over the dim, under the paper
+      shadow.position.set(cx, cy + shadowY, -1);
+      // While it's a ball: a soft round shadow of its own.
+      const bc = document.createElement('canvas');
+      bc.width = bc.height = 128;
+      const bg = bc.getContext('2d');
+      const grad = bg.createRadialGradient(64, 64, 0, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(0,0,0,0.75)');
+      grad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      bg.fillStyle = grad;
+      bg.fillRect(0, 0, 128, 128);
+      const btex = new THREE.CanvasTexture(bc);
+      const bmat = smat.clone();
+      bmat.map = btex;
+      const ballShadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bmat);
+      ballShadow.renderOrder = 0.5;
+      shadow.add(ballShadow); // disposed with it (see clearBall)
+      ballShadow.position.set(0, -shadowY, 0);
+      scene.add(shadow);
+      ball.shadow = shadow;
+
+      return {
+        set(fly, k, squash = 0) {
+          mat.uniforms.uK.value = k;
+          const left = 1 - fly;
+          mesh.rotation.set(0.6 * k + 0.8 * left, -0.4 * k, 0.5 * k + spin * left);
+          // Arc in: from off the left edge, up and over, down onto the landing spot.
+          const x = startX + (cx - startX) * fly;
+          const y = startY + (cy - startY) * fly - vh * 0.22 * Math.sin(Math.PI * fly);
+          mesh.position.set(x, y, 0);
+          // Landing squash: wider and flatter for a moment.
+          const sq = 0.14 * squash;
+          mesh.scale.set(1 + sq, -(1 - sq), 1);
+
+          // Shadows: a soft round one under the ball (offset while it's in the air,
+          // growing with the paper as it opens), then the sheet's own drop-shadow,
+          // only once the paper is nearly flat over it.
+          const air = fly < 1 ? Math.sin(Math.PI * fly) : 0;
+          const open = 1 - k; // 0 ball .. 1 flat
+          const bw = 2.3 * r + (w - 2.3 * r) * open * 0.6;
+          const bh = 1.9 * r + (h - 1.9 * r) * open * 0.6;
+          ballShadow.scale.set(bw * (1 + 0.15 * sq), bh, 1);
+          ballShadow.position.set(x - cx + 14 * air, y - cy - shadowY + 0.25 * r + 30 * air, 0);
+          bmat.opacity = fly ** 3 * (1 - 0.6 * air) * Math.min(1, k * 4);
+          smat.opacity = 1 - Math.min(1, k / 0.2);
+        },
+      };
     },
+    clearBall,
     dispose() {
       offLayout();
       offRender();
-      this.clearBall();
+      clearBall();
       dim.geometry.dispose();
       dimMat.dispose();
     },
