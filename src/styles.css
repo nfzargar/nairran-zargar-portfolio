@@ -105,3 +105,61 @@ body {
 .no-webgl #name-text {
   padding-top: 30vh;
 }
+
+/* --- Sticker hit areas (phase 2) ------------------------------------------- */
+/* Real buttons laid over the WebGL stickers. Clicks land inside the sticker's
+   projected outline only (clip-path, set in JS); the focus ring follows it. */
+.sticker-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.sticker-hit {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.sticker-hit:focus {
+  outline: none;
+}
+.sticker-hit.is-busy {
+  cursor: default;
+}
+.sticker-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.sticker-ring polygon {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 3;
+  stroke-dasharray: 9 6;
+  stroke-linejoin: round;
+  opacity: 0;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85));
+}
+.sticker-ring.is-focused polygon {
+  opacity: 1;
+  animation: ring-march 0.9s linear infinite;
+}
+@keyframes ring-march {
+  to {
+    stroke-dashoffset: -15;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sticker-ring.is-focused polygon {
+    animation: none;
+  }
+}

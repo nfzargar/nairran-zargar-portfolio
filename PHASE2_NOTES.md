@@ -17,3 +17,15 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - A hidden residue layer is used in Stage 3.
 - **Brightness:** sticker brightness is capped just under the LED signs' bloom threshold. Bright fills (yellow) were glowing, and bloom belongs to the signs, so the stickers adapt instead.
 - **Dev tool:** `?stickertest` (dev server only) lays sample stickers on the mat.
+
+## Stage 2: click-me sticker
+
+**Done.**
+
+- **"click me":** hot pink, bottom right of the first screen, about 20% of the screen width.
+  - Placed in screen space: `FRONT_STICKERS` in `src/experience.js` holds the NDC position and half-width. It's then cast onto the mat, so it stays in the same spot on screen at any window size.
+  - Wiggle: every 4.2 s, a 0.8 s small twist plus a slight corner lift ("peel me"). Hover or keyboard focus lifts the corner a bit more.
+- **"creative technologist":** orange (a different colour from the pink), bottom left, decorative only. It's not focusable, and the text is in a visually hidden paragraph for screen readers.
+- **Accessibility:** each clickable sticker is a real `<button>` over the canvas (`src/ui/hitArea.js`).
+  - It's clipped to the sticker's projected outline every frame and has a descriptive `aria-label`.
+  - Keyboard focus shows a dashed paper-white ring with a dark halo that follows the sticker's outline. It reads on both the mat and the sticker, and the dashes march only when motion is allowed.
