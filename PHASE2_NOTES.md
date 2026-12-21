@@ -16,7 +16,7 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - A soft contact shadow (the cut shape, blurred) is offset away from the key light.
   - A hidden residue layer is used in Stage 3.
 - **Brightness:** sticker brightness is capped just under the LED signs' bloom threshold. Bright fills (yellow) were glowing, and bloom belongs to the signs, so the stickers adapt instead.
-- **Dev tool:** `?stickertest` (dev server only) lays sample stickers on the mat.
+- **Dev tool, now removed:** during this stage, a dev-only `?stickertest` URL laid sample stickers on the mat for checking. Stage 2 replaced it with the real stickers.
 
 ## Stage 2: click-me sticker
 
@@ -91,3 +91,46 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - Attempts: the first showed blank paper (a mirrored-winding bug picked the plain back face) and too-sharp creases on frame one. The second fixed both and matches the HTML on the first frame. It looks right, so I kept it rather than falling back to slide-and-fade.
 - **Focus:** it moves to the close button on open and stays inside the sheet (Tab and Shift+Tab wrap; the stickers and skip link are `inert` meanwhile). On close it returns to the sticker that opened the sheet, once the ball has gone.
 - **Dev tool:** `window.__clock` (dev server only) overrides the tween clock, to step through the crumple frame by frame.
+
+## Stage 7: finish
+
+**Done.**
+
+- **Reduced motion** (`prefers-reduced-motion: reduce`):
+  - Every transition is an instant cut: peel, camera tip, sign fade, sticker pop-in, back, sheet toss, unfold and crumple, and the dim.
+  - No wiggle, and hover changes without easing. The focus ring's dashes don't march.
+  - Checked with Playwright: zero running animations through the whole flow.
+- **Focus:**
+  - The views move focus to the next view's first sticker: "projects" after the tip, "click me" after back.
+  - Sheets move focus to their close button, trap Tab inside, make the page behind `inert`, and return focus to the sticker that opened them.
+  - Hidden stickers aren't focusable. During transitions the stickers are `aria-disabled`, rather than removed, so focus isn't lost.
+- **Hidden tab:** rendering already paused when the tab is hidden (Phase 1). All Phase 2 work runs inside that frame loop, so it pauses too. The tweens run on wall-clock time, so a transition interrupted by a hidden tab just lands on its end state when you come back.
+- **Build:** passes. A full run on the production build (`vite preview`) logged no console errors or warnings.
+  - Added a favicon (inline SVG) to fix the only 404.
+  - Vite still warns that the JS chunk is over 500 kB. That's three.js, and it predates Phase 2.
+
+### Fixes found in this stage
+
+- **Fog:** the desk fog was set from the front camera's distance, so it washed out the top view. Badly so with reduced motion, whose front framing is closer. The fog now moves away as the camera tips past ~35° down. The front view (25°) keeps exactly the fog it had.
+- **Sheet hiding:** the sheet wrapper's `display: grid` overrode `[hidden]`, so a closed sheet stayed on screen. Fixed with an explicit `[hidden] { display: none }`.
+
+## Decisions, at a glance
+
+- Playwright lives in the session scratchpad, not in `package.json`, so the project gains no dependency.
+- Front-view stickers are placed in screen space (they stay put on screen at any size). Top-view stickers are placed in mat space.
+- Colours: click me is pink, creative technologist orange, projects lime, about pink, back yellow.
+- "click me" re-sticks itself when you come back to the front view, so the first screen is always the same.
+- The skip link goes to the top view through the same state change as the peel, just instant.
+- Nothing in the front view changed: signs, mat, lighting and camera.
+  - The LED face got a `uFade` uniform (1 = unchanged).
+  - The camera's top pose now frames the mat.
+  - The fog only changes when looking down.
+
+## Unfinished / for later
+
+- **Real content:** `src/sections.js` holds placeholder copy, in a shape (title, paragraphs, a list of projects) that's easy to swap.
+- **Custom typeface:** drop the file in `public/fonts/` and point `STICKER_FONT.url` at it. If the custom face is already blobby, set `goo: 0`.
+- **Mobile / narrow screens:** not done (desktop only, as asked). Sticker sizes and the sheet width are untested below ~1000 px. Touch has no hover state.
+- **Resizing mid-transition:** layouts re-place stickers on resize, but resizing during a peel or tip wasn't tested beyond the camera re-targeting its tween.
+- **Crumple texture:** the copy of the sheet is painted from the first screen of the sheet. If someone scrolls a long sheet before closing, the ball shows the top of it, not what they were reading. Fine with the placeholders; worth a look once real content makes sheets scroll.
+- **Bundle size:** three.js could be split out with a manual chunk if load time matters.

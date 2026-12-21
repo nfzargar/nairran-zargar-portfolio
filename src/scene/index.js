@@ -309,9 +309,20 @@ export function createScene(container, { name, oneLiner }) {
     if (signsFade < 1) setSignsFade(signsFade, -pivot.rotation.x); // rebuilt signs pick up the fade
     layoutHooks.forEach((fn) => fn());
     // Fade the desk into the sage background toward the horizon; the mat stays clear.
-    const d = cam.distance;
-    scene.fog.near = d * 1.4;
-    scene.fog.far = d * 5;
+    fogBase = cam.distance;
+    applyFog();
+  }
+  // The fog is for the front view's horizon. Looking down there is no horizon, so
+  // it's pushed away as the camera tips over (the front view keeps it as it was).
+  let fogBase = 1;
+  let fogAway = 1;
+  const lookDir = new THREE.Vector3();
+  function applyFog() {
+    cam.camera.getWorldDirection(lookDir);
+    const down = THREE.MathUtils.smoothstep(-lookDir.y, 0.55, 0.9); // front view is ~0.42
+    fogAway = 1 + 60 * down;
+    scene.fog.near = fogBase * 1.4 * fogAway;
+    scene.fog.far = fogBase * 5 * fogAway;
   }
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -362,6 +373,7 @@ export function createScene(container, { name, oneLiner }) {
     raycaster.setFromCamera(ndc, cam.camera);
     setSunFromRay(raycaster.ray.direction, cam.camera);
 
+    applyFog();
     frameHooks.forEach((fn) => fn(dt, now));
     r.render(scene, cam.camera);
     afterHooks.forEach((fn) => fn(r.renderer));

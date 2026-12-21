@@ -172,6 +172,10 @@ body {
   inset: 0;
   z-index: 20;
 }
+.sheet-wrap[hidden],
+.sheet-backdrop[hidden] {
+  display: none;
+}
 /* Full-screen and click-through, so its toss and spin pivot on the screen centre,
    where the paper sits. */
 .sheet-wrap {
