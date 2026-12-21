@@ -17,6 +17,7 @@ const RIG_SCREEN_HEIGHT = 0.44; // ...or at most 44% of the screen height
 // frame: the aim rises until the rig's top is at or below TOP_LIMIT.
 const TARGET_HEIGHT = 0.05; // fraction of the rig height
 const TOP_LIMIT = 0.8; // NDC y (1 = top edge of the screen)
+const TOP_MARGIN = 1.06; // top view: a little desk around the mat
 const PARALLAX_YAW = THREE.MathUtils.degToRad(1.6);
 const PARALLAX_PITCH = THREE.MathUtils.degToRad(0.9);
 
@@ -27,6 +28,7 @@ export function createCameraRig({ reducedMotion }) {
   const probe = new THREE.PerspectiveCamera(); // for framing in poseFor
 
   let bounds = { width: 10, height: 3, depth: 0.3 };
+  let topFrame = null; // { x, z, width, depth } of the mat, for the top view
   let view = 'front';
   let tween = null; // { from, to, start, duration }
   const pose = { pos: new THREE.Vector3(), target: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0) };
@@ -43,9 +45,10 @@ export function createCameraRig({ reducedMotion }) {
 
   function poseFor(name) {
     if (name === 'top') {
-      // Straight down at the mat in front of the rig; phase 2 lays stickers out here.
-      const d = fitDistance(bounds.width * 1.5, bounds.width * 0.9, 1, 1);
-      const target = new THREE.Vector3(0, 0, bounds.height * 0.6);
+      // Straight down at the whole mat (set by setTopFrame), far edge at the top of the screen.
+      const f = topFrame ?? { x: 0, z: bounds.height * 0.6, width: bounds.width * 1.5, depth: bounds.width * 0.9 };
+      const d = fitDistance(f.width * TOP_MARGIN, f.depth * TOP_MARGIN, 1, 1);
+      const target = new THREE.Vector3(f.x, 0, f.z);
       return { pos: target.clone().add(new THREE.Vector3(0, d, 0)), target, up: new THREE.Vector3(0, 0, -1) };
     }
     const d = fitDistance(bounds.width, bounds.height, RIG_SCREEN_WIDTH, RIG_SCREEN_HEIGHT) + bounds.depth;
@@ -108,6 +111,13 @@ export function createCameraRig({ reducedMotion }) {
     });
   }
 
+  /** The area the top view frames (the mat). */
+  function setTopFrame(f) {
+    topFrame = f;
+    if (tween) tween.to = poseFor(view);
+    else if (view === 'top') setPose(poseFor('top'));
+  }
+
   function setBounds(b) {
     bounds = b;
     if (!tween) setPose(poseFor(view));
@@ -158,6 +168,7 @@ export function createCameraRig({ reducedMotion }) {
     camera,
     setView,
     setBounds,
+    setTopFrame,
     resize,
     update,
     get view() {

@@ -384,6 +384,10 @@ export function createDeskAndMat({ deskColor, matColor, edgeColor, lineColor = '
     get topY() {
       return TOP_CM * scale;
     },
+    /** The mat's footprint in world units: centre (x, z), width (x) and depth (z). */
+    get rect() {
+      return { x: 0, z: matGroup.position.z, width: matSize.x * scale, depth: matSize.y * scale };
+    },
     /** Width / depth of the mat for a given orientation, as a ratio. */
     ratio: MAT_SHORT_CM / MAT_LONG_CM,
     /**
