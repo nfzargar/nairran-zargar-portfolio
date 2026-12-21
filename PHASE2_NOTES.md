@@ -297,3 +297,18 @@ Checked against the production build (`npm run build` + `vite preview`).
 - **Kept:** the invisible click catcher (`.sheet-backdrop`), so clicking outside the sheet still closes it. It also keeps the pointer off the stickers, so hovering a visible sticker beside the sheet doesn't lift it.
   - The page behind stays inert, so the sticker hit areas aren't focusable.
   - Checked: all four hit areas inert, no lift when hovering "back", and an outside click closes the sheet with focus back on "Projects".
+
+## Stage 3: paper lying flat on top
+
+**Done.** The open sheet now reads as a sheet of paper lying directly on the mat.
+
+- **Resting look:**
+  - The large soft drop shadow (`0 4px 6px`, 30%) is replaced by a tight contact shadow: 1 px down, 1.5 px blur, 22% opacity.
+  - It's set once in `CONTACT_SHADOW` in `src/ui/sheet.js`. The CSS filter and the WebGL entry both read it, so they always match.
+  - A hairline darker paper edge (`--paper-edge`, an inset 1 px box-shadow) changes no layout. The close button and content are untouched.
+  - The paper is opaque and above the canvas, so it covers the stickers beneath it completely.
+- **Entry:** motion paths are unchanged; only the shadows changed.
+  - The ball's round shadow grows less as the paper opens and fades out by the time the crumple is 20% left.
+  - The sheet's contact shadow fades in only over the last 6% of the unfold. It's drawn as just the ring round the edge, because a solid shadow rectangle showed as a dark box round the still-turning paper (seen in the first screenshots).
+  - `paintSheet` now draws the hairline edge, so the flat WebGL copy on the last frame matches the resting HTML sheet exactly (checked at 2×).
+- **Exit:** unchanged. The crumple has no shadow of its own.

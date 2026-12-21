@@ -227,8 +227,10 @@ export function createOverlay(api) {
       const startY = cy + vh * 0.2; // ...a little low, rising over an arc
       const spin = -2.2; // radians over the flight: a slight spin
 
-      // Contact shadow: the HTML sheet's drop-shadow as a texture, so it matches on
-      // the last frame; squeezed down to the ball's footprint while it's a ball.
+      // Contact shadow: the HTML sheet's thin drop-shadow as a texture, so it matches
+      // on the last frame. Only the ring round the edge is kept: the flat paper
+      // covers the rest, and while the paper is still turning, a solid dark
+      // rectangle would show round it.
       const pad = Math.ceil(shadowBlur * 3);
       const sc = document.createElement('canvas');
       sc.width = Math.ceil(w + pad * 2);
@@ -240,6 +242,7 @@ export function createOverlay(api) {
       sg.shadowOffsetX = off;
       sg.fillStyle = '#000';
       sg.fillRect(pad - off, pad, w, h);
+      sg.clearRect(pad + 1, pad - shadowY + 1, w - 2, h - 2); // under the paper (mesh sits shadowY lower)
       const stex = new THREE.CanvasTexture(sc);
       const smat = new THREE.MeshBasicMaterial({
         map: stex,
@@ -285,17 +288,19 @@ export function createOverlay(api) {
           const sq = 0.14 * squash;
           mesh.scale.set(1 + sq, -(1 - sq), 1);
 
-          // Shadows: a soft round one under the ball (offset while it's in the air,
-          // growing with the paper as it opens), then the sheet's own drop-shadow,
-          // only once the paper is nearly flat over it.
+          // Shadows: a soft round one under the ball (offset while it's in the air),
+          // which fades as the paper opens, then the sheet's own thin contact
+          // shadow, only once the paper is nearly flat over it.
           const air = fly < 1 ? Math.sin(Math.PI * fly) : 0;
           const open = 1 - k; // 0 ball .. 1 flat
-          const bw = 2.3 * r + (w - 2.3 * r) * open * 0.6;
-          const bh = 1.9 * r + (h - 1.9 * r) * open * 0.6;
+          const bw = 2.3 * r + (w - 2.3 * r) * open * 0.25;
+          const bh = 1.9 * r + (h - 1.9 * r) * open * 0.25;
           ballShadow.scale.set(bw * (1 + 0.15 * sq), bh, 1);
           ballShadow.position.set(x - cx + 14 * air, y - cy - shadowY + 0.25 * r + 30 * air, 0);
-          bmat.opacity = fly ** 3 * (1 - 0.6 * air) * Math.min(1, k * 4);
-          smat.opacity = 1 - Math.min(1, k / 0.2);
+          // It tightens away as the paper opens: gone well before it lies flat, so
+          // only the sheet's contact shadow is left.
+          bmat.opacity = fly ** 3 * (1 - 0.6 * air) * Math.min(1, Math.max(0, (k - 0.2) / 0.5));
+          smat.opacity = 1 - Math.min(1, k / 0.06); // only as the paper settles flat
         },
       };
     },

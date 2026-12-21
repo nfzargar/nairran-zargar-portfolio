@@ -17,6 +17,9 @@ import { SECTIONS } from '../sections.js';
 const ARC_MS = 400; // entry: the ball's flight in from the left...
 const UNFOLD_MS = 600; // ...then it opens out flat (under 1.1 s in all)
 const SQUASH_MS = 140; // landing squash, at the start of the unfold
+// The sheet lies flat on the mat: only a thin, tight contact shadow at its edge
+// (CSS px). The CSS and the WebGL entry both use this, so they match exactly.
+const CONTACT_SHADOW = { blur: 1.5, y: 1, alpha: 0.22 };
 const CRUMPLE_MS = 520;
 const THROW_MS = 520;
 const THROW_AT = 0.62; // the throw starts this far into the crumple
@@ -28,6 +31,8 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
 
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
+  const { blur, y, alpha } = CONTACT_SHADOW;
+  wrap.style.filter = `drop-shadow(0 ${y}px ${blur}px rgba(0, 0, 0, ${alpha}))`;
   wrap.hidden = true;
 
   const sheet = document.createElement('section');
@@ -110,7 +115,7 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
     const ball = overlay.uncrumple(
       canvas,
       { left: rect.left - host.left, top: rect.top - host.top, width: rect.width, height: rect.height },
-      { shadowBlur: 6, shadowY: 4, shadowAlpha: 0.3 } // the wrap's CSS drop-shadow
+      { shadowBlur: CONTACT_SHADOW.blur, shadowY: CONTACT_SHADOW.y, shadowAlpha: CONTACT_SHADOW.alpha }
     );
     ball.set(0, 1);
     const arc = ARC_MS / 1000;
@@ -289,6 +294,14 @@ function paintSheet(sheet, rect) {
       }
     }
     flush();
+  }
+
+  // The hairline paper edge (the sheet's inset box-shadow).
+  const edge = cs.getPropertyValue('--paper-edge').trim();
+  if (edge) {
+    g.strokeStyle = edge;
+    g.lineWidth = 1;
+    g.strokeRect(0.5, 0.5, rect.width - 1, rect.height - 1);
   }
   return c;
 }
