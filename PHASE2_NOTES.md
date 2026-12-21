@@ -312,3 +312,30 @@ Checked against the production build (`npm run build` + `vite preview`).
   - The sheet's contact shadow fades in only over the last 6% of the unfold. It's drawn as just the ring round the edge, because a solid shadow rectangle showed as a dark box round the still-turning paper (seen in the first screenshots).
   - `paintSheet` now draws the hairline edge, so the flat WebGL copy on the last frame matches the resting HTML sheet exactly (checked at 2×).
 - **Exit:** unchanged. The crumple has no shadow of its own.
+
+## Stage 4: finish
+
+Checked against the production build (`npm run build` + `vite preview`).
+
+- **Both sizes (1440×900 and 1920×1080):**
+  - click me → top view → projects → the ball arcs in and unfolds into the flat sheet → Escape → the crumple exits right.
+  - Focus returns to "Projects".
+  - The mat stays at full brightness throughout.
+  - No console errors or warnings.
+- **Reduced motion:**
+  - The sheet appears instantly, flat, with the contact shadow and hairline edge and no dim. Focus is on "close".
+  - The page behind is inert.
+  - Clicking the mat outside closes the sheet, with focus back on "Projects".
+  - No console errors.
+- **Build:** clean (the three.js chunk-size notice ignored, as before).
+
+### Summary of this round
+- **Removed:**
+  - All peel residue code: the flag, layer, drawing code and seed.
+  - The residue sections of these notes.
+  - The WebGL dim overlay and every animation of it.
+  - The sheet's large soft drop shadow.
+- **Changed:**
+  - The open sheet lies flat: a tight contact shadow and a hairline edge.
+  - The entry's shadows: the ball's fades as it opens, and the contact shadow (edge ring only) appears as the paper settles.
+- **Unchanged:** the peel, the camera tip, the re-stick, the entry and exit motion paths, the close button, the content layout, the click catcher and focus handling.
