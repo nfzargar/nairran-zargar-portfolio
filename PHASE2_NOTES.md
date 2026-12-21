@@ -245,3 +245,15 @@ Checked against the production build (`npm run build` + `vite preview`), at 1440
 - Code-splitting three.js to silence the chunk-size notice is out of scope here.
 - Section text is still placeholder copy.
 - Desktop only, as specified. Mobile layouts were not checked.
+
+# Revision round 2
+
+## Stage 1: front view placement
+
+**Done.** "creative technologist" and "graphic designer" swapped their front-view spots in `src/stickers/config.js`.
+
+- **creative technologist** now sits in the large foreground spot, bottom centre (x 0.02, y -0.76).
+- **graphic designer** now sits at the left (x -0.36, y -0.42).
+- **Unchanged:** each keeps its own size, colour and small tilt.
+- **Overlaps:** none with each other or the signs, at 1440×900 or 1920×1080 (`__collisions()` returns none in both views). No offsets needed adjusting.
+- **Top view:** the role stickers are physically on the mat, and the top view looks down at the same mat. So these two appear in their swapped places there too, with no overlaps. Nothing else in the top view changed.
