@@ -163,3 +163,126 @@ body {
     animation: none;
   }
 }
+
+/* --- Sheets (phase 2) ------------------------------------------------------ */
+/* The mat is dimmed in WebGL; this transparent layer only catches the click
+   that closes the sheet. */
+.sheet-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+}
+/* Full-screen and click-through, so its toss and spin pivot on the screen centre,
+   where the paper sits. */
+.sheet-wrap {
+  position: absolute;
+  z-index: 21;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+}
+.sheet-paper {
+  position: relative;
+  width: min(42rem, calc(100vw - 6rem));
+  pointer-events: auto;
+}
+.sheet {
+  position: relative;
+  max-height: calc(100vh - 6rem);
+  max-height: calc(100dvh - 6rem);
+  overflow: auto;
+  padding: 3.25rem 3.5rem 3rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  outline: none;
+  overscroll-behavior: contain;
+}
+.sheet h2 {
+  margin: 0 0 1.25rem;
+  font-family: 'Sticker Display', var(--font-sans);
+  font-weight: 400;
+  font-size: 2.75rem;
+  line-height: 1;
+  letter-spacing: -0.01em;
+}
+.sheet h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.sheet p {
+  margin: 0 0 1rem;
+  max-width: 62ch;
+}
+.sheet ul {
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.sheet li {
+  padding: 1rem 0;
+  border-top: 1px solid rgba(0, 0, 0, 0.12);
+}
+.sheet li:last-child {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
+}
+.sheet li p {
+  margin: 0;
+}
+.sheet-close {
+  position: absolute;
+  top: 1.25rem;
+  right: 1.25rem;
+  padding: 0.35rem 0.8rem 0.45rem;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.sheet-close:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.sheet-close:focus-visible {
+  outline: 3px solid var(--mat-blue);
+  outline-offset: 3px;
+}
+
+/* Folded flap while the sheet unfolds: the left half, swung over the right. */
+.sheet-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  transform-origin: 100% 50%;
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+.sheet-flap-front,
+.sheet-flap-back {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.sheet-flap-front .sheet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-height: none;
+  overflow: hidden;
+}
+/* The flap's underside: plain paper, a little shaded where it bends. */
+.sheet-flap-back {
+  transform: rotateY(180deg);
+  background: linear-gradient(90deg, #e9e3d6, var(--paper) 70%);
+}

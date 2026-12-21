@@ -197,6 +197,7 @@ export function createScene(container, { name, oneLiner }) {
   // --- hooks for the sticker layer ---
   const frameHooks = new Set();
   const layoutHooks = new Set();
+  const afterHooks = new Set();
 
   // --- materials shared by signs and rig ---
   const materials = {
@@ -363,6 +364,7 @@ export function createScene(container, { name, oneLiner }) {
 
     frameHooks.forEach((fn) => fn(dt, now));
     r.render(scene, cam.camera);
+    afterHooks.forEach((fn) => fn(r.renderer));
   }
   function start() {
     if (running) return;
@@ -402,6 +404,11 @@ export function createScene(container, { name, oneLiner }) {
       frameHooks.add(fn);
       return () => frameHooks.delete(fn);
     },
+    /** Run fn(renderer) after the scene is drawn, to draw overlays on top. */
+    onAfterRender(fn) {
+      afterHooks.add(fn);
+      return () => afterHooks.delete(fn);
+    },
     /** Run fn() after every layout (resize, reduced-motion change). */
     onLayout(fn) {
       layoutHooks.add(fn);
@@ -410,6 +417,7 @@ export function createScene(container, { name, oneLiner }) {
     dispose() {
       frameHooks.clear();
       layoutHooks.clear();
+      afterHooks.clear();
       stop();
       ro.disconnect();
       window.removeEventListener('pointermove', onPointer);

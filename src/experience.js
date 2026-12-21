@@ -9,6 +9,8 @@ import * as THREE from 'three';
 import { loadStickerFont, makeSticker } from './stickers/generator.js';
 import { STICKER_COLORS } from './stickers/config.js';
 import { createHitArea } from './ui/hitArea.js';
+import { createOverlay } from './ui/overlay.js';
+import { createSheet } from './ui/sheet.js';
 
 // Front-view placement in screen space (NDC of the resting front view):
 // centre x, y and the sticker's half-width as a fraction of the screen width.
@@ -97,6 +99,8 @@ export async function createExperience(api) {
   cleanup.push(api.onLayout(layout));
 
   // --- tweens, run from the frame loop (reduced motion: jump to the end) ---
+  // Dev only: window.__clock (ms) overrides the tween clock, to step through frames.
+  const clock = () => (import.meta.env.DEV && window.__clock != null ? window.__clock : performance.now());
   const tweens = new Set();
   function animate(seconds, fn) {
     return new Promise((resolve) => {
@@ -105,7 +109,7 @@ export async function createExperience(api) {
         resolve();
         return;
       }
-      tweens.add({ start: performance.now(), seconds, fn, resolve });
+      tweens.add({ start: clock(), seconds, fn, resolve });
     });
   }
   // Wall-clock time (like the camera tween), so slow frames don't put them out of step.
@@ -133,7 +137,8 @@ export async function createExperience(api) {
   addTopHit(about, 'About', () => openSection('about', about));
   addTopHit(back, 'Back to the front view', () => setView('front'));
   function openSection(name, sticker) {
-    // Stage 6: open the sheet.
+    if (busy || view !== 'top') return;
+    sheet.open(name, hits.get(sticker).el);
   }
   function setTopShown(k) {
     for (const s of topStickers) {
@@ -145,6 +150,16 @@ export async function createExperience(api) {
     }
   }
   setTopShown(0);
+
+  // --- sheets ---
+  const overlay = createOverlay(api);
+  const sheet = createSheet({
+    root: api.container.parentElement,
+    overlay,
+    reduced,
+    animate,
+    inertTargets: () => [layer, document.querySelector('.skip-link')].filter(Boolean),
+  });
 
   // --- click me: hit area, hover, wiggle ---
   let clickHover = 0;
@@ -280,7 +295,7 @@ export async function createExperience(api) {
         const phase = t % WIGGLE_EVERY;
         if (phase < WIGGLE_LENGTH) wiggle = Math.sin((Math.PI * phase) / WIGGLE_LENGTH);
       }
-      runTweens(now);
+      runTweens(clock());
       updateTopStickers(dt);
       if (!peeling && peel === 0) {
         click.root.rotation.y = click.baseYaw + 0.035 * Math.sin(t * 17) * wiggle;
@@ -296,6 +311,8 @@ export async function createExperience(api) {
       return view;
     },
     dispose() {
+      sheet.dispose();
+      overlay.dispose();
       cleanup.forEach((fn) => fn());
       allHits().forEach((h) => h.dispose());
       layer.remove();

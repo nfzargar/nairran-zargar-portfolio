@@ -69,3 +69,25 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Tab order:** projects, about, back. After the tip, focus goes to "projects".
 - **Hover (or keyboard focus):** a few pixels of lift with a small twist and roll.
   - Seen straight down, a vertical lift barely shows, so the sticker also slides slightly toward the light, while its shadow stays on the mat, drifts the other way and darkens.
+
+## Stage 6: sheets
+
+**Done, with the shader crumple (no fallback needed).**
+
+- **The sheet:** real HTML (`src/ui/sheet.js`), a `role="dialog"` with `aria-modal` and `aria-labelledby` pointing at its title.
+  - Reading width is 42rem (~62ch lines). Height fits the content up to the viewport, then it scrolls inside.
+  - The close button reads "close", with the aria-label "Close projects".
+  - The title is set in the sticker font.
+  - Placeholder copy lives in `src/sections.js`.
+- **Open (~1.2 s):** the sheet is tossed in folded in half from the bottom-right edge, spinning, with a big soft shadow while in the air (0.48 s). It lands slightly askew with a tight shadow, then unfolds flat over 0.7 s while straightening.
+  - The fold is a CSS 3D flap: an `aria-hidden`, inert copy of the left half, swung over the real sheet, which is clipped to its right half until the flap lands.
+- **Dim:** the mat dims in WebGL (an overlay pass drawn after the scene, `src/ui/overlay.js`). A transparent HTML backdrop catches clicks.
+- **Close:** Escape, the close button or a click on the dimmed mat. A close requested mid-open runs as soon as the sheet lands.
+- **Crumple:** on close, the HTML is swapped for a WebGL copy of the sheet.
+  - The copy is painted to a canvas where the browser laid out every text line (Range rects), plus the rules and the close pill, so the swap doesn't show.
+  - In the vertex shader, a subdivided plane is pulled toward a noisy ridged sphere (polar mapping: the middle faces you, the edges wrap round the back), with creases that peak half-way.
+  - Facets are flat-shaded from screen-space derivatives.
+  - The ball then arcs off the right edge of the screen. About 0.85 s in total, while the dim lifts.
+  - Attempts: the first showed blank paper (a mirrored-winding bug picked the plain back face) and too-sharp creases on frame one. The second fixed both and matches the HTML on the first frame. It looks right, so I kept it rather than falling back to slide-and-fade.
+- **Focus:** it moves to the close button on open and stays inside the sheet (Tab and Shift+Tab wrap; the stickers and skip link are `inert` meanwhile). On close it returns to the sticker that opened the sheet, once the ball has gone.
+- **Dev tool:** `window.__clock` (dev server only) overrides the tween clock, to step through the crumple frame by frame.
