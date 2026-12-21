@@ -216,9 +216,12 @@ export async function createExperience(api) {
     // The residue appears as it comes off and then stays, even after "click me"
     // sticks itself back down (it shows round the edge). One layer, fixed seed:
     // identical every time, never piling up.
-    residueShown = Math.max(residueShown, smooth(clamp01(k / 0.55)));
-    click.residue.visible = residueShown > 0;
-    click.residue.material.opacity = residueShown;
+    // Only when RESIDUE_ENABLED (sticker config); otherwise there is none.
+    if (click.residue) {
+      residueShown = Math.max(residueShown, smooth(clamp01(k / 0.55)));
+      click.residue.visible = residueShown > 0;
+      click.residue.material.opacity = residueShown;
+    }
     click.lift.visible = k < 1;
   }
   function startPeel() {

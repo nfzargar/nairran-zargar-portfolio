@@ -16,7 +16,7 @@
 // torn paper scraps) that shows once the sticker is peeled off.
 
 import * as THREE from 'three';
-import { STICKER_FONT, STICKER_STYLE } from './config.js';
+import { RESIDUE_ENABLED, STICKER_FONT, STICKER_STYLE } from './config.js';
 import { createCurlUniforms, createStickerMaterial } from './material.js';
 
 const MAX_CANVAS = 2048;
@@ -753,24 +753,27 @@ export function makeSticker(text, fill, options = {}) {
   root.add(shadow);
   disposables.push(shadowMat, shadowGeo);
 
-  // Residue (hidden until peeled).
-  const residueMat = new THREE.MeshBasicMaterial({
-    map: tex(drawResidue(a, fill, peelDir)),
-    transparent: true,
-    opacity: 0,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -3,
-    polygonOffsetUnits: -3,
-  });
-  const residueGeo = new THREE.PlaneGeometry(width, height);
-  residueGeo.rotateX(-Math.PI / 2);
-  const residue = new THREE.Mesh(residueGeo, residueMat);
-  residue.position.y = 0.0015;
-  residue.renderOrder = 1;
-  residue.visible = false;
-  root.add(residue);
-  disposables.push(residueMat, residueGeo);
+  // Residue (hidden until peeled). Only built when RESIDUE_ENABLED; otherwise null.
+  let residue = null;
+  if (RESIDUE_ENABLED) {
+    const residueMat = new THREE.MeshBasicMaterial({
+      map: tex(drawResidue(a, fill, peelDir)),
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+      polygonOffsetUnits: -3,
+    });
+    const residueGeo = new THREE.PlaneGeometry(width, height);
+    residueGeo.rotateX(-Math.PI / 2);
+    residue = new THREE.Mesh(residueGeo, residueMat);
+    residue.position.y = 0.0015;
+    residue.renderOrder = 1;
+    residue.visible = false;
+    root.add(residue);
+    disposables.push(residueMat, residueGeo);
+  }
 
   // The sticker itself: printed top plus two paper-edge layers, all curling together.
   const segX = 72;

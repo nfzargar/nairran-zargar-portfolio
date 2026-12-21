@@ -310,3 +310,19 @@ Checked against the production build (`npm run build` + `vite preview`).
   - Nothing overlaps in either view. Fixing it would mean changing the signs or the camera, which this round rules out.
 - **The collision check is strict in that mode.** Under reduced motion, `__collisions()` reports click me within its 8 px safety gap of creative technologist (3 px) and product designer (5 px). The check compares rectangles projected from 3D bounds, which reach well past the stepped die-cuts; the screenshots show clear gaps of tens of pixels.
   - Small offset nudges didn't change the reported gap, so they were reverted, and Stage 1 stays a pure swap.
+
+# Residue removal test
+
+**Done.** The peel residue is switched off behind one flag. The code is kept.
+
+- **The flag:** `RESIDUE_ENABLED` in `src/stickers/config.js`, set to `false`. Setting it to `true` brings the residue back exactly as it was in revision 2, stage 3.
+- **When it's off:**
+  - `makeSticker` (`src/stickers/generator.js`) doesn't draw the residue texture or create its material, geometry or mesh. `sticker.residue` is `null`.
+  - The peel in `src/experience.js` skips the residue lines when there's none. Nothing is created, added to the scene or rendered.
+  - With the flag a build-time constant, Vite drops the residue drawing code from the production bundle altogether.
+- **Unchanged:** the peel itself (curl, lift, fade, contact-shadow fade), the camera tip, and the re-stick on "back".
+- **Verified on the production build** (1440×900 at 2× pixel density):
+  - Peeled "click me" → top view: the mat where the sticker was is clean.
+  - "back" → front view: "click me" is stuck back down with clean mat round it.
+  - Nothing appeared during the peel either.
+  - Build clean, no console errors.

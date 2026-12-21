@@ -1,6 +1,10 @@
 // Sticker look. Change the font here: point `url` at your own typeface (any
 // format the browser can load: woff2, woff, ttf, otf) and set `family` to a
 // unique name. Everything else adapts to the new font's measurements.
+// Peel residue (the torn paper left on the mat when "click me" is peeled).
+// false: none is drawn, created or rendered. Set to true to bring it back.
+export const RESIDUE_ENABLED = false;
+
 export const STICKER_FONT = {
   family: 'Sticker Display',
   url: '/fonts/BagelFatOne-Latin.woff2', // Bagel Fat One, SIL OFL 1.1 (see BagelFatOne-OFL.txt)
