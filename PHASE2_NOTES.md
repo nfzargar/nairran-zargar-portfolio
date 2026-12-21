@@ -14,7 +14,6 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - The art is a texture on a subdivided plane.
   - Two paper-edge layers sit under it for thickness, offset along the bent normal, so the thickness follows the curl.
   - A soft contact shadow (the cut shape, blurred) is offset away from the key light.
-  - A hidden residue layer is used in Stage 3.
 - **Brightness:** sticker brightness is capped just under the LED signs' bloom threshold. Bright fills (yellow) were glowing, and bloom belongs to the signs, so the stickers adapt instead.
 - **Dev tool, now removed:** during this stage, a dev-only `?stickertest` URL laid sample stickers on the mat for checking. Stage 2 replaced it with the real stickers.
 
@@ -38,7 +37,7 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - Past ~140° of bend (`uMaxAngle`), the paper carries on straight along the tangent, so the peeled part is a rising flap.
   - Decision: I tried a pure page curl first (the paper rolls all the way over and lies flipped). It looked like a shelf sticking out past the sticker, so the flap model replaced it.
 - **Timing:** the axis sweeps from the near-right corner (`peelDir`) over the first 75%. From 50% the sticker is pulled up and back over itself, the way a hand peels, and it fades out from 55%.
-- **What's left behind:** a faint pale adhesive outline of the die-cut, plus three tiny torn scraps (two paper, one pink) at the corner the peel started from. These fade in as the sticker comes off. The contact shadow fades out.
+- **What's left behind:** nothing. The contact shadow fades out with the sticker, leaving clean mat.
 - **Dev tool:** `window.__setPeel(k)` (dev server only) freezes the peel at any point, for checking frames.
 
 ## Stage 4: camera tip
@@ -52,7 +51,7 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - Housing, metal and bolt materials turn transparent only while fading. The glow decal and the key light's shadow fade with them. At 0 the rig is hidden.
 - **"back":** a small yellow sticker, top-left of the mat. Top-view stickers are hidden in the front view and drop onto the mat (0.28 s) once the camera arrives.
   - Decision: yellow, not blue. Blue on the blue mat was low-contrast.
-- **Reverse:** "back" lifts off, the camera returns, the signs fade back in, and "click me" re-sticks itself (the peel played backwards). Its residue fades as it goes down.
+- **Reverse:** "back" lifts off, the camera returns, the signs fade back in, and "click me" re-sticks itself (the peel played backwards).
 - **Focus:** after the tip, focus moves to "back"; after returning, to "click me". Hidden buttons can't be focused.
 - **Skip link:** it now goes through the same state change, instantly. "click me" is peeled, the signs are hidden and "back" is shown, so the scene is never in a half state.
 - **Hit areas:** they use the die-cut's bounding box, not the texture's padded quad, so the focus ring hugs the sticker.
@@ -154,7 +153,7 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
   - Then "click me" 0.030, "creative technologist" 0.024, and "back" 0.015, the smallest.
 - **Placement:** "click me" moved from NDC (0.58, -0.64) to (0.42, -0.44), and "creative technologist" from (-0.52, -0.62) to (-0.36, -0.42). That's up 10% of the viewport height and in 8% of the width.
   - Checked at 1440×900 and 1920×1080: both stickers sit clear of the signs, the posts and each other.
-  - "about" (top view) moved slightly up and right, so it stays clear of the peel residue.
+  - "about" (top view) moved slightly up and right.
 - **Colours:** one palette, `STICKER_PALETTE` in `src/stickers/config.js`.
   - Clickable colours are listed in `CLICKABLE_COLORS`.
   - The rules are checked in dev by `src/stickers/palette.js`, which warns in the console if one breaks.
@@ -191,22 +190,6 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Collisions:** checked with `window.__collisions()` (dev only). It compares the screen rectangles of every visible sticker's die-cut, plus each sign mesh's box in the front view, with an 8 px margin. It reports nothing in either view at 1440×900 or 1920×1080.
   - A first version used one box round the whole rig. That flagged stickers that were visibly clear, because the box covers the empty mat beside the one-liner. It now checks each mesh.
 
-## R3: heavier peel residue
-
-**Done.** It's all in `drawResidue` in `src/stickers/generator.js`.
-
-- **Adhesive ghost:**
-  - A faint film over the whole die-cut, thickened by about 90 small irregular blotches.
-  - About 26 streaky gaps where the glue came away, running roughly along the pull. An earlier pass used round soft patches, which read as bubbles, so they were replaced.
-  - A broken, uneven glue line along the cut, with about a fifth of the edge left clean.
-- **Scraps (14):** 3 torn corner pieces, 5 slivers lying along and over the cut, 3 curled flakes with a lighter lifted edge, and 3 rolled crumbs.
-  - They cluster at the outline corners and edges where the peel began (near right) and ended (far left).
-  - Each scrap takes its own spot, so none hide each other.
-  - Paper white and pink, matte, each drawn over its own tiny blurred contact shadow, so they look stuck down.
-- **Fixed seed:** a seeded generator (mulberry32, `RESIDUE_SEED`). The residue is one layer, drawn once, so every peel leaves exactly the same marks and they never pile up.
-- **Re-sticking:** once peeled, the residue stays at full strength. When "click me" sticks itself back down, it covers the middle, and the outline, slivers and corner bits stay visible round the edge.
-- **Brightness:** the layer is unlit (basic material), and full paper white crossed the LED bloom threshold and glowed. Paper-white scraps are drawn at `#bcb8b0` (~0.5 linear), the same cap as the stickers. Pink is the sticker's own fill.
-
 ## R4: sheet entry
 
 **Done.** The toss-and-fold CSS flap entry is gone, code and CSS. The sheet now enters as the mirror of its exit.
@@ -230,7 +213,7 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 Checked against the production build (`npm run build` + `vite preview`), at 1440×900 and 1920×1080.
 
 - **Front view:** click me, creative technologist, interactive, product and graphic designer. No overlaps with each other or the signs (the dev `__collisions()` check returns none at both sizes).
-- **Top view:** projects, about, back, the roles, and the residue where click me was. The focus ring follows the die-cut.
+- **Top view:** projects, about, back and the roles. The focus ring follows the die-cut.
 - **Colour rules, checked in screenshots of both views:**
   - 8 stickers, 8 different colours.
   - Clickable stickers (hot pink, lime, off-white, yellow) share none with the decorative ones (orange, lilac, teal-mint, tomato).
@@ -268,31 +251,6 @@ Checked against the production build (`npm run build` + `vite preview`), at 1440
 - **Overlaps:** none at 1440×900 or 1920×1080.
 - **Size rule:** the earlier rule that no two decorative stickers share a size isn't affected. "back" is clickable, and its 0.027 matching "graphic designer" is allowed.
 
-## Stage 3: paper-like peel residue
-
-**Done.** `drawResidue` in `src/stickers/generator.js` was rewritten. The translucent adhesive film, its blotches and the glue line along the cut are all gone. What's left is paper that tore off and stayed stuck.
-
-- **Torn patches (4) of thin paper:**
-  - Irregular, jagged outlines, mostly where the tear began.
-  - Grained, lightly mottled, with 2–4 thin spots each where the blue shows through. The thin spots are partial cut-outs with soft torn edges.
-- **Strips (10):**
-  - Long and thin, from 3:1 to 8:1, with varied widths.
-  - They alternate between running along the pull and across it, with a little random angle.
-  - The ends are torn rougher than the long sides.
-  - Three curl up at one end. Each curled end has a gradient to a lighter edge, a faint crease where it bends, and a thin soft shadow thrown a little further out.
-- **Torn edges everywhere:**
-  - Every outline is walked in small steps and pushed in and out along its normal by smoothed noise plus fine jitter.
-  - Each edge gets a slightly lighter torn rim and a fringe of short, curved, lighter fibres poking outward.
-- **Crumbs:** clusters of 3–6 tiny rolled pills at four outline corners and at four points on the die-cut edge. Each is shaded like a rolled ball (lit toward the key light) with its own small shadow, plus a few stray fibres.
-- **Material:**
-  - Matte paper in five tones from cream to light grey. Every piece is filled with a procedural grain pattern: speckle noise plus faint fibres, not flat colour.
-  - Each piece has a thin contact shadow.
-  - Three pieces keep a thin edge of the sticker's pink.
-  - Every tone is at or under ~0.5 linear luminance, under the 0.55 bloom threshold. Nothing glows.
-- **Fixed seed:** unchanged. The texture is drawn once, so every peel leaves identical residue that never builds up.
-- **Re-sticking:** when "click me" sticks back down, the residue still shows round its edges.
-- **Sizing:** a first pass used smaller pieces, which looked like scattered specks from the front camera. Patches (1.7–2.6 cells across) and strips (2–4.6 cells long) were enlarged until they read as a torn label.
-
 ## Stage 4: finish
 
 Checked against the production build (`npm run build` + `vite preview`).
@@ -306,23 +264,26 @@ Checked against the production build (`npm run build` + `vite preview`).
 
 ### Noted, not changed
 - **The front view frames a larger mat under reduced motion.** With reduced motion the second LED sign shows its text as a static four-line block instead of scrolling (Phase 2 behaviour). The rig is taller, so the camera frames a larger mat.
-  - The front-view stickers keep their screen spots, so on the mat, and therefore in the top view, the roles and the residue sit in different places from the animated version.
+  - The front-view stickers keep their screen spots, so on the mat, and therefore in the top view, the roles sit in different places from the animated version.
   - Nothing overlaps in either view. Fixing it would mean changing the signs or the camera, which this round rules out.
 - **The collision check is strict in that mode.** Under reduced motion, `__collisions()` reports click me within its 8 px safety gap of creative technologist (3 px) and product designer (5 px). The check compares rectangles projected from 3D bounds, which reach well past the stepped die-cuts; the screenshots show clear gaps of tens of pixels.
   - Small offset nudges didn't change the reported gap, so they were reverted, and Stage 1 stays a pure swap.
 
-# Residue removal test
+# Cleanup and sheet restyle
 
-**Done.** The peel residue is switched off behind one flag. The code is kept.
+## Stage 1: residue code deleted
 
-- **The flag:** `RESIDUE_ENABLED` in `src/stickers/config.js`, set to `false`. Setting it to `true` brings the residue back exactly as it was in revision 2, stage 3.
-- **When it's off:**
-  - `makeSticker` (`src/stickers/generator.js`) doesn't draw the residue texture or create its material, geometry or mesh. `sticker.residue` is `null`.
-  - The peel in `src/experience.js` skips the residue lines when there's none. Nothing is created, added to the scene or rendered.
-  - With the flag a build-time constant, Vite drops the residue drawing code from the production bundle altogether.
-- **Unchanged:** the peel itself (curl, lift, fade, contact-shadow fade), the camera tip, and the re-stick on "back".
-- **Verified on the production build** (1440×900 at 2× pixel density):
-  - Peeled "click me" → top view: the mat where the sticker was is clean.
-  - "back" → front view: "click me" is stuck back down with clean mat round it.
-  - Nothing appeared during the peel either.
-  - Build clean, no console errors.
+**Done.** The peel residue is gone completely, not just behind a flag.
+
+- **Removed code:**
+  - The `RESIDUE_ENABLED` flag (`src/stickers/config.js`).
+  - The residue drawing: the adhesive ghost, torn strips, patches, crumbs and pills, the paper-grain pattern and its tones.
+  - The seeded random generator and its seed.
+  - The residue mesh and material in `makeSticker`, and the `residue` field it returned (`src/stickers/generator.js`, about 370 lines).
+  - The residue fade in the peel (`src/experience.js`).
+  - The art's `edges` export, which only the residue read. The art still uses those edges internally.
+- **Removed from these notes:** the R3 section, revision 2 stage 3, and the residue removal test, plus residue mentions elsewhere.
+- **Kept:** `__setPeel` stays; it's a general peel tool, not residue-only. No other dev tools existed only for residue.
+- **Unchanged:** curl, lift, fade, camera tip and re-stick.
+  - Frozen peel frames at 45% and 100% look the same before and after (checked by stashing the change). Only the LED marquee and lighting differ, as they move between captures.
+  - The mat is clean after the peel.
