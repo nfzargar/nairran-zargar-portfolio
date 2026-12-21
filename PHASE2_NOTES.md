@@ -287,3 +287,13 @@ Checked against the production build (`npm run build` + `vite preview`).
 - **Unchanged:** curl, lift, fade, camera tip and re-stick.
   - Frozen peel frames at 45% and 100% look the same before and after (checked by stashing the change). Only the LED marquee and lighting differ, as they move between captures.
   - The mat is clean after the peel.
+
+## Stage 2: no dimming
+
+**Done.** Opening a sheet no longer dims anything. The mat, stickers and page stay at full brightness and colour.
+
+- **Removed from `src/ui/overlay.js`:** the WebGL dim overlay (its quad, material, sizing, `setDim()` and disposal). The overlay now draws only the paper ball for the entry and exit, and only while there's a ball.
+- **Removed from `src/ui/sheet.js`:** every place that animated the dim: the fade-in on open, the instant dim under reduced motion, the dim lifting during the crumple exit, and the reset at the end. `DIM_MS` is gone.
+- **Kept:** the invisible click catcher (`.sheet-backdrop`), so clicking outside the sheet still closes it. It also keeps the pointer off the stickers, so hovering a visible sticker beside the sheet doesn't lift it.
+  - The page behind stays inert, so the sticker hit areas aren't focusable.
+  - Checked: all four hit areas inert, no lift when hovering "back", and an outside click closes the sheet with focus back on "Projects".

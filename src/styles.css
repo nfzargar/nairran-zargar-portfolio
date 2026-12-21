@@ -165,8 +165,8 @@ body {
 }
 
 /* --- Sheets (phase 2) ------------------------------------------------------ */
-/* The mat is dimmed in WebGL; this transparent layer only catches the click
-   that closes the sheet. */
+/* Invisible: the mat stays at full brightness. This layer only catches the
+   click outside the sheet that closes it (and keeps the pointer off the stickers). */
 .sheet-backdrop {
   position: absolute;
   inset: 0;

@@ -5,8 +5,9 @@
 // with a squash and a contact shadow, and unfolds flat (the crumple run
 // backwards) into exactly the HTML sheet's place, which takes over on the last
 // frame. Closing: the HTML is swapped for the same WebGL copy, which crumples
-// into a ball and is tossed off the right edge (see overlay.js). The mat behind dims while it's open; Escape, the close
-// button and clicking the dimmed mat all close it. Focus moves into the sheet
+// into a ball and is tossed off the right edge (see overlay.js). The mat stays
+// at full brightness behind it; Escape, the close button and clicking the mat
+// outside the sheet all close it. Focus moves into the sheet
 // and back to whatever opened it, and the page behind is inert meanwhile.
 //
 // Reduced motion: no arc, unfold or crumple; the sheet just appears and goes.
@@ -16,7 +17,6 @@ import { SECTIONS } from '../sections.js';
 const ARC_MS = 400; // entry: the ball's flight in from the left...
 const UNFOLD_MS = 600; // ...then it opens out flat (under 1.1 s in all)
 const SQUASH_MS = 140; // landing squash, at the start of the unfold
-const DIM_MS = 320;
 const CRUMPLE_MS = 520;
 const THROW_MS = 520;
 const THROW_AT = 0.62; // the throw starts this far into the crumple
@@ -95,13 +95,7 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
     wrap.hidden = false;
     document.addEventListener('keydown', onKey);
 
-    if (reduced()) {
-      overlay.setDim(1);
-    } else {
-      const dimDone = animate(DIM_MS / 1000, (k) => overlay.setDim(k));
-      await arcInAndUnfold();
-      await dimDone;
-    }
+    if (!reduced()) await arcInAndUnfold();
     state = 'open';
     close.focus({ preventScroll: true });
     if (pendingClose) requestClose();
@@ -158,7 +152,6 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
     if (reduced()) {
       wrap.hidden = true;
       backdrop.hidden = true;
-      overlay.setDim(0);
       restore();
       state = 'closed';
       return;
@@ -184,10 +177,8 @@ export function createSheet({ root, overlay, reduced, inertTargets, animate }) {
       const c = Math.min(1, t / CRUMPLE_MS);
       const th = Math.max(0, Math.min(1, (t - CRUMPLE_MS * THROW_AT) / THROW_MS));
       ballCtl.set(1 - (1 - c) ** 2, th * th * (3 - 2 * th) * 0.35 + th * 0.65);
-      overlay.setDim(1 - Math.min(1, t / (DIM_MS * 1.4)));
     });
     overlay.clearBall();
-    overlay.setDim(0);
     // Back to the sticker once the ball is gone (its focus ring would sit on top of it).
     restore();
     state = 'closed';

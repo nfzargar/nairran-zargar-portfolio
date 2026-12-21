@@ -1,6 +1,5 @@
 // Screen-space WebGL overlay drawn on top of the scene (after the bloom/output
-// pass): a dim over the mat while a sheet is open, and the paper ball a sheet
-// crumples into when it closes.
+// pass): the paper ball a sheet arrives as and crumples into when it closes.
 //
 // Units are CSS pixels, origin at the top-left of the canvas, y down (the camera
 // flips it), so HTML rects map straight across.
@@ -109,20 +108,6 @@ export function createOverlay(api) {
   const scene = new THREE.Scene();
   const camera = new THREE.OrthographicCamera(0, 1, 0, 1, -4000, 4000);
 
-  // Dim over the whole scene.
-  const dimMat = new THREE.MeshBasicMaterial({
-    color: '#0a1428',
-    transparent: true,
-    opacity: 0,
-    depthTest: false,
-    depthWrite: false,
-    toneMapped: false,
-    side: THREE.DoubleSide, // the y-down camera mirrors winding
-  });
-  const dim = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), dimMat);
-  dim.renderOrder = 0;
-  scene.add(dim);
-
   let ball = null;
 
   function size() {
@@ -134,8 +119,6 @@ export function createOverlay(api) {
     camera.top = 0;
     camera.bottom = h;
     camera.updateProjectionMatrix();
-    dim.position.set(w / 2, h / 2, -3000);
-    dim.scale.set(w, h, 1);
   }
   size();
   const offLayout = api.onLayout(size);
@@ -194,7 +177,7 @@ export function createOverlay(api) {
   }
 
   const offRender = api.onAfterRender((renderer) => {
-    if (dimMat.opacity <= 0.001 && !ball) return;
+    if (!ball) return;
     const auto = renderer.autoClear;
     renderer.autoClear = false;
     renderer.clearDepth();
@@ -203,10 +186,6 @@ export function createOverlay(api) {
   });
 
   return {
-    /** Dim amount, 0..1. */
-    setDim(v) {
-      dimMat.opacity = 0.5 * v;
-    },
     /**
      * Start a paper ball from a sheet: texture canvas and its screen rect (px).
      * Returns { set(k, toss) } to drive it: k 0..1 crumples, toss 0..1 throws it off.
@@ -271,7 +250,7 @@ export function createOverlay(api) {
         side: THREE.DoubleSide,
       });
       const shadow = new THREE.Mesh(new THREE.PlaneGeometry(sc.width, sc.height), smat);
-      shadow.renderOrder = 0.5; // over the dim, under the paper
+      shadow.renderOrder = 0.5; // under the paper
       shadow.position.set(cx, cy + shadowY, -1);
       // While it's a ball: a soft round shadow of its own.
       const bc = document.createElement('canvas');
@@ -325,8 +304,6 @@ export function createOverlay(api) {
       offLayout();
       offRender();
       clearBall();
-      dim.geometry.dispose();
-      dimMat.dispose();
     },
   };
 }
