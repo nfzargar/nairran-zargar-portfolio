@@ -411,6 +411,15 @@ export function createScene(container, { name, oneLiner }) {
     },
     frontGroundAt,
     setSignsFade,
+    /** World bounds of each mesh of the signs and their rig (none while they're hidden). */
+    signsBoxes() {
+      const boxes = [];
+      if (!pivot.visible || !signs) return boxes;
+      signs.rig.group.traverse((o) => {
+        if (o.isMesh || o.isInstancedMesh) boxes.push(new THREE.Box3().setFromObject(o));
+      });
+      return boxes;
+    },
     /** Run fn(dt, now) every frame, after the camera moves and before rendering. */
     onFrame(fn) {
       frameHooks.add(fn);

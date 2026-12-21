@@ -89,6 +89,37 @@ export async function createExperience(api) {
     );
     problems.forEach((p) => console.warn(`Sticker colours: ${p}`));
     window.__stickers = all;
+    // window.__collisions(): screen-rect overlaps between visible stickers and the signs.
+    window.__collisions = () => {
+      const rects = all
+        .filter((s) => s.root.visible && s.lift.visible)
+        .map((s) => {
+          const p = toScreen(s.outline('outline', []));
+          const xs = p.map((q) => q[0]);
+          const ys = p.map((q) => q[1]);
+          return { name: s.name, l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
+        });
+      for (const box of api.signsBoxes()) {
+        const c = [];
+        for (const x of [box.min.x, box.max.x])
+          for (const y of [box.min.y, box.max.y])
+            for (const z of [box.min.z, box.max.z]) c.push(new THREE.Vector3(x, y, z));
+        const p = toScreen(c);
+        const xs = p.map((q) => q[0]);
+        const ys = p.map((q) => q[1]);
+        rects.push({ name: 'signs', l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) });
+      }
+      const hits = [];
+      for (let i = 0; i < rects.length; i++)
+        for (let j = i + 1; j < rects.length; j++) {
+          const a = rects[i];
+          const b = rects[j];
+          if (a.name === 'signs' && b.name === 'signs') continue;
+          const gap = Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);
+          if (gap < 8) hits.push(`${a.name} / ${b.name} (gap ${Math.round(gap)}px)`);
+        }
+      return hits;
+    };
   }
 
   // --- tweens, run from the frame loop (reduced motion: jump to the end) ---

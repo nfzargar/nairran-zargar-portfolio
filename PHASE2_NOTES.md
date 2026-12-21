@@ -165,3 +165,28 @@ Branch: `phase-2` (not merged, not deployed). Desktop only for now.
 - **Brightness:** the material's luminance cap went from 0.50 to 0.53, still under the bloom threshold of 0.55.
   - At 0.50, off-white came out a dull grey. At 0.53 it reads as light off-white and doesn't glow.
   - Other fills are below the cap anyway, so they're unchanged.
+
+## R2: role stickers
+
+**Done.**
+
+- **Config:** roles are the `ROLES` list in `src/stickers/config.js`, one line each (text, colour, size, front-view spot, yaw). "creative technologist" is the first entry, so every role works the same way.
+- **Accessibility:** roles get no button, no focus and no hover. Their text is joined into the visually hidden `#roles-text` paragraph: "Creative technologist, Interactive designer, Product designer, Graphic designer".
+- **Like "creative technologist":** each role is placed in the front view's screen space, so it sits on the mat. It shows in the top view wherever it physically lands.
+- **Sizes, all different:**
+
+  | Role | Size | Colour |
+  |---|---|---|
+  | graphic designer | 0.027 | tomato |
+  | creative technologist | 0.024 | orange |
+  | interactive designer | 0.021 | lilac |
+  | product designer | 0.018 | teal-mint |
+
+  All sit under "click me" (0.030) and over "back" (0.015).
+- **Rotations:** between -0.07 and +0.09 rad.
+- **Placement:**
+  - "interactive designer": left of the signs, under the name sign's overhang.
+  - "product designer": right, below the end of the one-liner.
+  - "graphic designer": bottom centre, between the two front stickers.
+- **Collisions:** checked with `window.__collisions()` (dev only). It compares the screen rectangles of every visible sticker's die-cut, plus each sign mesh's box in the front view, with an 8 px margin. It reports nothing in either view at 1440×900 or 1920×1080.
+  - A first version used one box round the whole rig. That flagged stickers that were visibly clear, because the box covers the empty mat beside the one-liner. It now checks each mesh.

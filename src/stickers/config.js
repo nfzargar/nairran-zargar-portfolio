@@ -45,6 +45,7 @@ export const CLICKABLE_COLORS = ['hotPink', 'lime', 'offWhite', 'yellow'];
 // size: the world size of one font em, as a fraction of the mat's width, so a
 // sticker is the same physical size in both views. Biggest to smallest:
 // projects/about > click me > roles (each its own size) > back.
+// Roles: graphic 0.027 > creative technologist 0.024 > interactive 0.021 > product 0.018.
 //
 // front: where it sits in the resting front view, in screen space (NDC: x right,
 // y up, -1..1), cast onto the mat. yaw: rotation on the mat, radians.
@@ -63,4 +64,7 @@ export const TOP_STICKERS = {
 // paragraph. One line per role.
 export const ROLES = [
   { text: 'creative technologist', color: 'orange', size: 0.024, front: { x: -0.36, y: -0.42, yaw: 0.05 } },
+  { text: 'interactive designer', color: 'lilac', size: 0.021, front: { x: -0.68, y: -0.15, yaw: -0.07 } },
+  { text: 'product designer', color: 'tealMint', size: 0.018, front: { x: 0.78, y: -0.22, yaw: 0.09 } },
+  { text: 'graphic designer', color: 'tomato', size: 0.027, front: { x: 0.02, y: -0.76, yaw: -0.04 } },
 ];
