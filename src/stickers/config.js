@@ -52,7 +52,7 @@ export const CLICKABLE_COLORS = ['hotPink', 'lime', 'offWhite', 'yellow'];
 // top: where it sits in the top view, as a fraction of the mat's half width (u,
 // right) and half depth (v, down the screen).
 
-export const CLICK_STICKER = { text: 'click me', color: 'hotPink', size: 0.03, front: { x: 0.42, y: -0.44, yaw: -0.08 } };
+export const CLICK_STICKER = { text: 'click me', color: 'hotPink', size: 0.03, front: { x: 0.02, y: -0.76, yaw: -0.08 } };
 
 export const TOP_STICKERS = {
   projects: { text: 'projects', color: 'lime', size: 0.0368, top: { u: -0.2, v: -0.12, yaw: -0.05 } },
@@ -63,7 +63,7 @@ export const TOP_STICKERS = {
 // Decorative role stickers: not clickable, read out from a visually hidden
 // paragraph. One line per role.
 export const ROLES = [
-  { text: 'creative technologist', color: 'orange', size: 0.024, front: { x: 0.02, y: -0.76, yaw: 0.05 } },
+  { text: 'creative technologist', color: 'orange', size: 0.024, front: { x: 0.42, y: -0.44, yaw: 0.05 } },
   { text: 'interactive designer', color: 'lilac', size: 0.021, front: { x: -0.68, y: -0.15, yaw: -0.07 } },
   { text: 'product designer', color: 'tealMint', size: 0.018, front: { x: 0.78, y: -0.22, yaw: 0.09 } },
   { text: 'graphic designer', color: 'tomato', size: 0.027, front: { x: -0.36, y: -0.42, yaw: -0.04 } },
