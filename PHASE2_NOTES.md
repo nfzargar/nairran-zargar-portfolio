@@ -292,3 +292,21 @@ Checked against the production build (`npm run build` + `vite preview`), at 1440
 - **Fixed seed:** unchanged. The texture is drawn once, so every peel leaves identical residue that never builds up.
 - **Re-sticking:** when "click me" sticks back down, the residue still shows round its edges.
 - **Sizing:** a first pass used smaller pieces, which looked like scattered specks from the front camera. Patches (1.7–2.6 cells across) and strips (2–4.6 cells long) were enlarged until they read as a torn label.
+
+## Stage 4: finish
+
+Checked against the production build (`npm run build` + `vite preview`).
+
+- **Build:** clean. The three.js chunk-size notice was ignored as instructed.
+- **Normal motion, 1440×900 and 1920×1080:**
+  - Both views render, with no overlaps (`__collisions()` empty in both views).
+  - Full round trip works: click me → top view → projects → the sheet arcs in → Escape → the crumple exits right, and focus returns to "Projects".
+  - No console errors or warnings.
+- **Reduced motion:** the view cuts, the sheet appears instantly with focus on "close", Escape closes it with focus restored, and there are no console errors.
+
+### Noted, not changed
+- **The front view frames a larger mat under reduced motion.** With reduced motion the second LED sign shows its text as a static four-line block instead of scrolling (Phase 2 behaviour). The rig is taller, so the camera frames a larger mat.
+  - The front-view stickers keep their screen spots, so on the mat, and therefore in the top view, the roles and the residue sit in different places from the animated version.
+  - Nothing overlaps in either view. Fixing it would mean changing the signs or the camera, which this round rules out.
+- **The collision check is strict in that mode.** Under reduced motion, `__collisions()` reports click me within its 8 px safety gap of creative technologist (3 px) and product designer (5 px). The check compares rectangles projected from 3D bounds, which reach well past the stepped die-cuts; the screenshots show clear gaps of tens of pixels.
+  - Small offset nudges didn't change the reported gap, so they were reverted, and Stage 1 stays a pure swap.
